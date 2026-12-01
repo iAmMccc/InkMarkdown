@@ -1,5 +1,5 @@
 {
-  "originHash" : "6aa534adf1c182915b09b57e2eeceeed489355f5aaeb0ede3ad43bab5f0d8fa0",
+  "originHash" : "68b06ca9db3abfbeb52712133c462cece13f11e5af2ba9db84a4cebfe0a81691",
   "pins" : [
     {
       "identity" : "iosmath",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/onevcat/Kingfisher.git",
       "state" : {
-        "revision" : "3feb743b5c92c2b443614d10a00e605212a2b4b1",
-        "version" : "8.14.0"
+        "revision" : "21caad71af5d1cb34ab174786e75c864fd2417bd",
+        "version" : "8.16.0"
       }
     },
     {
