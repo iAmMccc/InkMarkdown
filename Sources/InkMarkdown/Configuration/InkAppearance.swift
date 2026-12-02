@@ -198,6 +198,14 @@ public extension InkAppearance {
     /// 列表结束后距下方内容间距。
     public var spacingAfter: CGFloat = 24
 
+    /// 有序列表缩进基准的预留位数。
+    ///
+    /// 缩进按此位数一次算定，**不随已解析项数变化**——流式渲染时已渲染项的正文
+    /// 起点因此保持不动。marker 同时使用等宽数字，让同位数编号宽度恒定。
+    ///
+    /// 默认 2 位覆盖 1-99 项；编号位数超过预留位数时基准走一个台阶、整列表变一次。
+    public var reservedMarkerDigits: Int = 2
+
     /// 创建默认列表样式。
     public init() {}
   }

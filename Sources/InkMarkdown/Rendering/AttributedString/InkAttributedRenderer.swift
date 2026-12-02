@@ -435,37 +435,62 @@ private struct InkRenderer {
 
     // Marker 继承当前 block context。引用或 Thought 中的列表因此不会跳回全局正文
     // 字体/颜色，测量与显示也使用同一份派生 context。
-    let markerFont = context.font
+    // 有序列表在该字体上叠加等宽数字，让同位数编号宽度恒定。
+    let markerFont = ordered
+      ? InkListMarkerMetrics.orderedMarkerFont(basedOn: context.font)
+      : context.font
     let markers = items.enumerated().map { index, item in
       if ordered {
         if let checkbox = item.checkbox {
-          let box = checkbox == .checked ? "\u{2611} " : "\u{2610} "
+          let box = checkbox == .checked
+            ? InkListMarkerMetrics.checkedBox
+            : InkListMarkerMetrics.uncheckedBox
           return "\(start + index). \(box)"
         }
         return "\(start + index). "
       }
       if let checkbox = item.checkbox {
-        return checkbox == .checked ? "\u{2611} " : "\u{2610} "
+        return checkbox == .checked
+          ? InkListMarkerMetrics.checkedBox
+          : InkListMarkerMetrics.uncheckedBox
       }
-      return "\u{2022} "
+      return InkListMarkerMetrics.bullet
     }
-    let markerWidth = markers
-      .map { marker in
-        ceil((marker as NSString).size(withAttributes: [.font: markerFont]).width)
-      }
-      .max() ?? 0
+
+    // 缩进基准不读实际 marker 宽度的最大值——那会随流式新到的项变化、
+    // 追溯推动已渲染项的正文列。改按预留位数一次算定，见 InkListMarkerMetrics。
+    let reservesCheckbox = items.contains { $0.checkbox != nil }
+    let markerWidth = ordered
+      ? InkListMarkerMetrics.orderedIndent(
+          font: context.font,
+          reservedDigits: appearance.list.reservedMarkerDigits,
+          highestNumber: start + max(0, items.count - 1),
+          reservesCheckbox: reservesCheckbox
+        )
+      : InkListMarkerMetrics.unorderedIndent(font: context.font, reservesCheckbox: reservesCheckbox)
     let listIndent = context.listIndent
     let nestedListContext = context.withListIndent(listIndent + markerWidth)
 
     for (index, item) in items.enumerated() {
       let marker = markers[index]
-      let markerAttr = NSAttributedString(
+      let markerAttr = NSMutableAttributedString(
         string: marker,
         attributes: [
           .font: markerFont,
           .foregroundColor: context.foregroundColor,
         ]
       )
+      // 实际 marker 窄于基准时（如两位预留下的 "1. "）把差额补到 marker 尾部，
+      // 使首行正文与折行后的正文落在同一列——否则首行会比续行靠左一位数字。
+      // 走 kern 而非往 marker 里补空格：后者会进到用户复制出的文本里。
+      let markerPadding = markerWidth - InkListMarkerMetrics.markerWidth(of: marker, font: markerFont)
+      if markerPadding > 0, markerAttr.length > 0 {
+        markerAttr.addAttribute(
+          .kern,
+          value: markerPadding,
+          range: NSRange(location: markerAttr.length - 1, length: 1)
+        )
+      }
 
       let children = Array(item.children)
       let firstChildParagraph = children.first as? Paragraph
