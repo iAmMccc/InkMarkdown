@@ -17,6 +17,37 @@ struct InkTextContext {
   /// 叠加父级 marker 宽度，使列表排版不依赖固定层级常量。
   var listIndent: CGFloat = 0
 
+  /// 当前递归层数，块级与行内共用一个计数——爆栈看的是**总**深度，不分哪种递归。
+  ///
+  /// 由 `renderBlock` / `renderInlineChildren` 两个递归枢纽在入口递增，
+  /// 达到 ``maxDepth`` 时该子树摊平成纯文本，见 ``isAtDepthLimit``。
+  var depth: Int = 0
+
+  /// 递归层数上界。超过这一层的子树退化成纯文本，不再往下递归。
+  ///
+  /// ## 为什么需要上界
+  ///
+  /// `renderInlineChildren` → `renderInline` → `renderInlineChildren` 这条递归
+  /// 的深度完全由输入决定，而连续的强调标记会**一对一层**地嵌套：`**` 重复 150 次
+  /// 解析出 152 层 AST，模型把标记写乱时就能产出这种输入。块级同理，`> ` 重复
+  /// 200 次解析出 202 层嵌套引用。
+  ///
+  /// 流式解析跑在 `InkStreamRenderer` 的解析队列上，`DispatchQueue` 的栈是 512KB
+  /// （主线程 8MB）。每层递归要建 `NSMutableAttributedString`、派生 context、做
+  /// 软换行的 CJK 判断，单层占栈不小——同样的输入在主线程扛得住、在解析队列上爆栈。
+  ///
+  /// ## 为什么是 64
+  ///
+  /// 真实内容嵌套不过三五层：200 行各自加粗的列表、单行内 200 个加粗段，AST 深度
+  /// 都是 3；表格里混星号是 12。64 留足余量，又远离爆栈区间。
+  ///
+  /// 超限后的降级是"这段文字照样显示，只是不再带样式"——病态输入本来也没有有意义
+  /// 的样式可言，而崩溃用户不可接受。
+  static let maxDepth = 64
+
+  /// 是否已到递归上界，调用方据此改走摊平路径。
+  var isAtDepthLimit: Bool { depth >= Self.maxDepth }
+
   /// 当前基准字体：字号 / 字重 / traits / family 全部编码在内。
   var font: UIFont
   /// 当前前景色。
@@ -154,6 +185,15 @@ struct InkTextContext {
   func striking() -> InkTextContext {
     var copy = self
     copy.isStrikethrough = true
+    return copy
+  }
+
+  /// 进入下一层递归，深度 +1。
+  ///
+  /// 深度随 context 下传、按值回退，故不需要调用方配对地递减。
+  func deepened() -> InkTextContext {
+    var copy = self
+    copy.depth += 1
     return copy
   }
 }

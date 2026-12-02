@@ -219,7 +219,14 @@ private struct InkRenderer {
 
   // MARK: - Block dispatch
 
-  func renderBlock(_ markup: Markup, context: InkTextContext) -> NSAttributedString {
+  /// 块级渲染枢纽。嵌套引用 / 嵌套列表的递归都经由这里，故深度在此递增，
+  /// 到上界即摊平（见 `InkTextContext.maxDepth`）。
+  func renderBlock(_ markup: Markup, context incoming: InkTextContext) -> NSAttributedString {
+    guard !incoming.isAtDepthLimit else {
+      return flattenedText(of: markup, context: incoming)
+    }
+    let context = incoming.deepened()
+
     switch markup {
     case let h as Markdown.Heading:
       return renderHeading(h, context: context)
@@ -287,7 +294,14 @@ private struct InkRenderer {
   /// 所以把空格推迟到下一个子节点渲染完再决定要不要补（见 `InkTextScript`）。
   /// `renderInline` 里的 `case is SoftBreak` 保留作兜底：别处若直接渲染单个
   /// 软换行节点，仍按 CommonMark 补空格。
-  private func renderInlineChildren(of markup: Markup, context: InkTextContext) -> NSAttributedString {
+  private func renderInlineChildren(of markup: Markup, context incoming: InkTextContext) -> NSAttributedString {
+    // 行内递归枢纽（强调 / 加粗 / 删除线 / 链接都经由这里回到 renderInline），
+    // 深度在此递增，到上界即摊平（见 `InkTextContext.maxDepth`）。
+    guard !incoming.isAtDepthLimit else {
+      return flattenedText(of: markup, context: incoming)
+    }
+    let context = incoming.deepened()
+
     let result = NSMutableAttributedString()
     // 上一个子节点是软换行、空格尚未落下
     var pendingSoftBreak = false
@@ -330,6 +344,47 @@ private struct InkRenderer {
     target.append(NSAttributedString(string: " ", attributes: attributes))
   }
 
+  // MARK: - 深度降级
+
+  /// 把整棵子树里的文字摊平成一串，按当前 context 的字体与颜色出属性串。
+  ///
+  /// **用显式栈迭代，不递归**——本方法正是递归太深时的退路，自己再递归一遍
+  /// 就在同一个地方爆栈。
+  ///
+  /// 只取 `Text` 与 `InlineCode` 的字面内容：走到这里的子树是病态嵌套（连续强调
+  /// 标记之类），标记本身没有展示意义，文字才是用户要看的。块级子节点之间补换行，
+  /// 免得嵌套列表的几十项挤成一行——那比丢样式更难读。
+  private func flattenedText(of markup: Markup, context: InkTextContext) -> NSAttributedString {
+    var pieces: [String] = []
+    // 后进先出，所以倒序压栈才能按原文顺序取出
+    var stack: [Markup] = Array(markup.children).reversed()
+
+    while let node = stack.popLast() {
+      switch node {
+      case let text as Markdown.Text:
+        pieces.append(text.string)
+      case let code as Markdown.InlineCode:
+        pieces.append(code.code)
+      case is SoftBreak, is LineBreak:
+        pieces.append(" ")
+      default:
+        // 块级边界换行；首块之前不加，避免摊平结果以空行开头
+        if node is BlockMarkup, !pieces.isEmpty {
+          pieces.append("\n")
+        }
+        stack.append(contentsOf: Array(node.children).reversed())
+      }
+    }
+
+    return NSAttributedString(
+      string: pieces.joined(),
+      attributes: [
+        .font: context.font,
+        .foregroundColor: context.foregroundColor,
+      ]
+    )
+  }
+
   // MARK: - Heading
 
   private func renderHeading(_ h: Markdown.Heading, context: InkTextContext) -> NSAttributedString {
@@ -348,12 +403,15 @@ private struct InkRenderer {
 
     // 标题派生：bold + 标题字号 + 标题色。行内子节点在此基础上再派生
     // （inlineCode 会 monospaced() 重置回等宽、link 会 coloring() 改色），互不覆盖。
-    let headingContext = InkTextContext(
+    var headingContext = InkTextContext(
       font: scaledFont(UIFont.systemFont(ofSize: size, weight: .bold), textStyle: textStyle),
       foregroundColor: appearance.heading.color,
       appearance: appearance,
       renderEnvironment: configuration.renderEnvironment
     )
+    // 这里是新构造而非派生，要把已累积的递归深度带过来，否则引用 / 列表里的标题
+    // 会把计数清零、丢掉上界保护（见 `InkTextContext.depth`）。
+    headingContext.depth = context.depth
     let mutable = NSMutableAttributedString(attributedString: renderInlineChildren(of: h, context: headingContext))
     applyFixedLineHeight(to: mutable, lineHeight: lh, spacingAfter: spacing)
     return mutable
