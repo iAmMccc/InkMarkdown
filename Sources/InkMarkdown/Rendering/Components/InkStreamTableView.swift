@@ -151,14 +151,13 @@ public final class InkStreamTableView: UIView {
     case .fullRebuild:
       rebuildAllRows(from: snapshot)
     case .appendRow:
-      guard let row = snapshot.rows.last else { break }
+      guard let row = snapshot.renderedRows.last else { break }
       contentStack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))
       let rowView = UIView()
       InkTableRenderHelper.makeRow(
-        cells: row,
+        rendered: row,
         isHeader: false,
         widthMode: snapshot.widthMode,
-        alignments: snapshot.alignments,
         config: config,
         configuration: configuration,
         rowContainer: rowView
@@ -270,10 +269,9 @@ public final class InkStreamTableView: UIView {
   private func makeHeaderRow(from snapshot: InkTableLayoutSnapshot) -> UIView {
     let headerRow = InkTableHeaderRowView()
     let headerCells = InkTableRenderHelper.makeRow(
-      cells: snapshot.headers,
+      rendered: snapshot.renderedHeaders,
       isHeader: true,
       widthMode: snapshot.widthMode,
-      alignments: snapshot.alignments,
       config: config,
       configuration: configuration,
       sorting: sorting,
@@ -288,14 +286,13 @@ public final class InkStreamTableView: UIView {
 
     contentStack.addArrangedSubview(makeHeaderRow(from: snapshot))
 
-    for row in snapshot.rows {
+    for row in snapshot.renderedRows {
       contentStack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))
       let rowView = UIView()
       InkTableRenderHelper.makeRow(
-        cells: row,
+        rendered: row,
         isHeader: false,
         widthMode: snapshot.widthMode,
-        alignments: snapshot.alignments,
         config: config,
         configuration: configuration,
         rowContainer: rowView

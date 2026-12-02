@@ -40,6 +40,11 @@
 ## P2 — 独立大工作项（单独立项）
 
 - **P2-16 表格流式扩列**：QXB 手动 frame 行 + `syncColumnWidths`（O 行数纯赋值）+ `InkRenderedCell` SSOT，替 Ink 的"扩列全表重建"。牵连多文件且与排序耦合，需剥离"排序（功能）"与"扩列（流式稳定）"。大改造，单独评估。
+  - 评估结论：拆三步落地，每步自身成立、不留半成品。
+    - **16a 渲染 SSOT**：`InkRenderedCell` + `InkTablePresentation` 接纳时渲染一次，测宽 / 扩列判断 / 建行共用同一产物。自身收益是整表行内解析从两遍降到一遍，并消除"按 A 量、用 B 排"的属性漂移；也是 16b 测行高的前提。
+    - **16b 手动 frame 行**：`InkTableRowView` 吸收列宽、行高、分隔线（CAShapeLayer 合成）与排序箭头摆放，替掉 `makeRow` 的每列约束链与独立分隔线视图。
+    - **16c 扩列只同步列宽**：`syncColumnWidths` 把新列宽下发所有行，替掉 `.fullRebuild`（流式追加与宿主宽变化两条路径）。依赖 16b——约束布局下改列宽只能拆约束重建，手动 frame 下才是纯赋值。
+  - 明确不随本项迁入：QXB 的 `isSelectable = false` + 自装链接点击手势。它省掉 `UITextInteraction` 的常驻开销，但代价是表格文字不可选中，属功能回退，与"扩列稳定"无关，另案评估。
 
 ## P3 — 低价值 / 按需
 

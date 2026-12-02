@@ -75,7 +75,10 @@ struct InkTableLayoutSnapshot {
   let widthMode: InkTableRenderHelper.ColumnWidthMode
   let headers: [InkTablePreparedCell]
   let rows: [[InkTablePreparedCell]]
-  let alignments: [Table.ColumnAlignment?]
+  /// 表头的渲染产物，与 ``headers`` 同序。建行直接消费，不再二次渲染。
+  let renderedHeaders: [InkRenderedCell]
+  /// 数据行的渲染产物，与 ``rows`` 同序。
+  let renderedRows: [[InkRenderedCell]]
   let layoutMode: InkTableLayoutMode
 
   var rowCount: Int { rows.count }
@@ -93,6 +96,16 @@ struct InkTablePresentation {
   private(set) var headers: [InkTablePreparedCell] = []
   private(set) var rows: [[InkTablePreparedCell]] = []
   private(set) var referenceRows: [[InkTablePreparedCell]] = []
+
+  /// 渲染产物缓存，与上面三组 prepared 一一对应。
+  ///
+  /// 渲染只在接纳时发生一次：此后测宽、扩列判断与建行读的都是这里的值。
+  /// 渲染结果不依赖列宽，也不随排序箭头变化（箭头占位是分配阶段的事），
+  /// 故列宽失效时无需重渲染。
+  private var renderedHeaders: [InkRenderedCell] = []
+  private var renderedRows: [[InkRenderedCell]] = []
+  private var renderedReferenceRows: [[InkRenderedCell]] = []
+
   private var alignments: [Table.ColumnAlignment?] = []
   private var layoutMode: InkTableLayoutMode
   private var config: InkAppearance.Table
@@ -131,6 +144,9 @@ struct InkTablePresentation {
     self.rows = rowSources.accepted(using: configuration)
     self.referenceRows = []
     self.alignments = alignments
+    renderedHeaders = render(self.headers, isHeader: true)
+    renderedRows = self.rows.map { render($0, isHeader: false) }
+    renderedReferenceRows = []
     hasAcceptedHeaders = !self.headers.isEmpty
     return layoutIfWidthKnown(contentWidth: contentWidth, update: .fullRebuild)
   }
@@ -147,6 +163,9 @@ struct InkTablePresentation {
     referenceRows = referenceSources.accepted(using: configuration)
     rows = []
     self.alignments = alignments
+    renderedHeaders = render(headers, isHeader: true)
+    renderedReferenceRows = referenceRows.map { render($0, isHeader: false) }
+    renderedRows = []
     hasAcceptedHeaders = true
     return layoutIfWidthKnown(contentWidth: contentWidth, update: .fullRebuild)
   }
@@ -161,12 +180,14 @@ struct InkTablePresentation {
       return nil
     }
     let prepared = cellSources.accepted(using: configuration)
+    let rendered = render(prepared, isHeader: false)
     rows.append(prepared)
+    renderedRows.append(rendered)
     let width = contentWidth ?? lastContentWidth
     guard width > 0 else {
       return makeDeferredSnapshot()
     }
-    let needsExpand = cachedColumnWidths.isEmpty || rowNeedsColumnExpand(prepared, contentWidth: width)
+    let needsExpand = cachedColumnWidths.isEmpty || rowNeedsColumnExpand(rendered, contentWidth: width)
     if needsExpand || abs(width - lastContentWidth) > 0.5 {
       return recomputeLayout(contentWidth: width, update: .fullRebuild)
     }
@@ -217,13 +238,12 @@ struct InkTablePresentation {
     guard contentWidth > 0 else {
       return makeDeferredSnapshot()
     }
-    let measureRows = referenceRows + rows
+    let measureRows = renderedReferenceRows + renderedRows
     let maximumColumnWidth: CGFloat? = layoutMode == .scroll ? .greatestFiniteMagnitude : nil
     let widths = InkTableRenderHelper.measureColumnContentWidths(
-      headers: headers,
+      headers: renderedHeaders,
       rows: measureRows,
       config: config,
-      configuration: configuration,
       containerWidth: contentWidth,
       maximumColumnWidth: maximumColumnWidth,
       sortableColumns: sortableColumns
@@ -257,7 +277,8 @@ struct InkTablePresentation {
       widthMode: widthMode,
       headers: headers,
       rows: rows,
-      alignments: alignments,
+      renderedHeaders: renderedHeaders,
+      renderedRows: renderedRows,
       layoutMode: layoutMode
     )
   }
@@ -270,42 +291,44 @@ struct InkTablePresentation {
       widthMode: layoutMode == .wrap ? .ratio([]) : .fixed([]),
       headers: headers,
       rows: rows,
-      alignments: alignments,
+      renderedHeaders: renderedHeaders,
+      renderedRows: renderedRows,
       layoutMode: layoutMode
     )
   }
 
+  /// 新行是否要求把某列撑宽。
+  ///
+  /// 只比新行与当前列宽，O(列数)。读的是 ``InkRenderedCell/contentWidth``——与
+  /// `measureColumnContentWidths` 同一个来源，判断与分配不可能互相矛盾
+  /// （两套口径会表现为该扩列时不扩、或每行都触发全表重建）。
   private func rowNeedsColumnExpand(
-    _ cells: [InkTablePreparedCell],
+    _ rendered: [InkRenderedCell],
     contentWidth: CGFloat
   ) -> Bool {
     guard !cachedColumnWidths.isEmpty else { return true }
-    let bodyFont = InkTableRenderHelper.font(
-      isHeader: false,
-      config: config,
-      configuration: configuration
-    )
     let maxColumnWidth = layoutMode == .scroll
       ? CGFloat.greatestFiniteMagnitude
       : max(1, contentWidth) * config.columnMaxWidthRatio
-    for (colIndex, cell) in cells.enumerated() {
+    for (colIndex, cell) in rendered.enumerated() {
       guard colIndex < cachedColumnWidths.count else { break }
-      let attributed = InkAttributedRenderer.renderInline(
-        preparedSource: cell.prepared,
-        configuration: configuration,
-        baseFont: bodyFont,
-        textColor: config.bodyColor,
-        fallbackText: cell.original
-      )
-      // 与 measureColumnContentWidths 同一个测量口径，否则扩列判断与列宽会互相矛盾：
-      // 判断说够宽、测宽说不够（或反过来），表现为该扩列时不扩、或每行都触发全表重建
-      let measuredWidth = InkTableRenderHelper.measureContentWidth(attributed)
-      let cellWidth = min(measuredWidth + config.horizontalPadding * 2, maxColumnWidth)
+      let cellWidth = min(cell.contentWidth + config.horizontalPadding * 2, maxColumnWidth)
       if cellWidth > cachedColumnWidths[colIndex] + 0.5 {
         return true
       }
     }
     return false
+  }
+
+  /// 渲染一行/一组表头，交给 ``InkTableRenderHelper`` 定案属性与内容宽。
+  private func render(_ cells: [InkTablePreparedCell], isHeader: Bool) -> [InkRenderedCell] {
+    InkTableRenderHelper.renderRow(
+      cells,
+      isHeader: isHeader,
+      alignments: alignments,
+      config: config,
+      configuration: configuration
+    )
   }
 
   private static func isSeparatorCell(_ text: String) -> Bool {

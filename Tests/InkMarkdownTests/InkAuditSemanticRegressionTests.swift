@@ -21,18 +21,32 @@ struct InkAuditSemanticRegressionTests {
     let rows = [["长标题", String(repeating: "一段足够长的内容", count: 8)]]
     let headerCells = headers.map { InkTableCellSource.raw($0).accepted(using: configuration) }
     let rowCells = rows.map { row in row.map { InkTableCellSource.raw($0).accepted(using: configuration) } }
-    let wide = InkTableRenderHelper.measureColumnContentWidths(
-      headers: headerCells,
-      rows: rowCells,
+    let renderedHeaders = InkTableRenderHelper.renderRow(
+      headerCells,
+      isHeader: true,
+      alignments: [],
       config: table,
-      configuration: configuration,
+      configuration: configuration
+    )
+    let renderedRows = rowCells.map {
+      InkTableRenderHelper.renderRow(
+        $0,
+        isHeader: false,
+        alignments: [],
+        config: table,
+        configuration: configuration
+      )
+    }
+    let wide = InkTableRenderHelper.measureColumnContentWidths(
+      headers: renderedHeaders,
+      rows: renderedRows,
+      config: table,
       containerWidth: wideContentWidth
     )
     let narrow = InkTableRenderHelper.measureColumnContentWidths(
-      headers: headerCells,
-      rows: rowCells,
+      headers: renderedHeaders,
+      rows: renderedRows,
       config: table,
-      configuration: configuration,
       containerWidth: narrowContentWidth
     )
 

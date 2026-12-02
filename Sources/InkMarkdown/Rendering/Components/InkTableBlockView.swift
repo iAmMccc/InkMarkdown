@@ -287,13 +287,12 @@ final class InkTableBlockView: UIView {
 
   private func populateStack(_ stack: UIStackView, snapshot: InkTableLayoutSnapshot) {
     guard snapshot.hasColumnLayout else { return }
-    if !snapshot.headers.isEmpty {
+    if !snapshot.renderedHeaders.isEmpty {
       let headerRow = InkTableHeaderRowView()
       let headerCells = InkTableRenderHelper.makeRow(
-        cells: snapshot.headers,
+        rendered: snapshot.renderedHeaders,
         isHeader: true,
         widthMode: snapshot.widthMode,
-        alignments: snapshot.alignments,
         config: config,
         configuration: configuration,
         sorting: sorting,
@@ -304,19 +303,18 @@ final class InkTableBlockView: UIView {
       stack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))
     }
 
-    for (index, row) in snapshot.rows.enumerated() {
+    for (index, row) in snapshot.renderedRows.enumerated() {
       let rowView = UIView()
       InkTableRenderHelper.makeRow(
-        cells: row,
+        rendered: row,
         isHeader: false,
         widthMode: snapshot.widthMode,
-        alignments: snapshot.alignments,
         config: config,
         configuration: configuration,
         rowContainer: rowView
       )
       stack.addArrangedSubview(rowView)
-      if index < snapshot.rows.count - 1 {
+      if index < snapshot.renderedRows.count - 1 {
         stack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))
       }
     }

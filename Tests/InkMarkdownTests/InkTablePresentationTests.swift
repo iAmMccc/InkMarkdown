@@ -23,11 +23,20 @@ struct InkTablePresentationTests {
     let cells = sources.accepted(using: configuration)
     #expect(filterCallCount == 2)
 
-    let widths = InkTableRenderHelper.measureColumnContentWidths(
-      headers: cells,
-      rows: [cells],
+    // 渲染一次，测宽与建行共用同一产物（SSOT）
+    let rendered = InkTableRenderHelper.renderRow(
+      cells,
+      isHeader: false,
+      alignments: [],
       config: configuration.appearance.table,
-      configuration: configuration,
+      configuration: configuration
+    )
+    #expect(filterCallCount == 2)
+
+    let widths = InkTableRenderHelper.measureColumnContentWidths(
+      headers: rendered,
+      rows: [rendered],
+      config: configuration.appearance.table,
       containerWidth: 744
     )
     #expect(widths.count == 2)
@@ -35,10 +44,9 @@ struct InkTablePresentationTests {
 
     let row = UIView()
     InkTableRenderHelper.makeRow(
-      cells: cells,
+      rendered: rendered,
       isHeader: false,
       widthMode: .ratio([0.5, 0.5]),
-      alignments: [],
       config: configuration.appearance.table,
       configuration: configuration,
       rowContainer: row
@@ -89,19 +97,24 @@ struct InkTablePresentationTests {
     #expect(cell.original == "@@@user")
     #expect(cell.prepared.value == "@@user")
 
+    let rendered = InkTableRenderHelper.renderRow(
+      [cell],
+      isHeader: true,
+      alignments: [],
+      config: configuration.appearance.table,
+      configuration: configuration
+    )
     _ = InkTableRenderHelper.measureColumnContentWidths(
-      headers: [cell],
+      headers: rendered,
       rows: [],
       config: configuration.appearance.table,
-      configuration: configuration,
       containerWidth: 320
     )
     let row = UIView()
     InkTableRenderHelper.makeRow(
-      cells: [cell],
+      rendered: rendered,
       isHeader: true,
       widthMode: .fixed([120]),
-      alignments: [],
       config: configuration.appearance.table,
       configuration: configuration,
       rowContainer: row

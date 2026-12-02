@@ -38,7 +38,7 @@ import Markdown
   ///
   /// 每次新建三件套而非复用一份静态的：测量可能发生在后台解析队列上，共享
   /// `NSTextStorage` 要加锁，而这里的开销只在列宽失效时付一次。
-  static func measureContentWidth(_ attributedText: NSAttributedString) -> CGFloat {
+  private static func measureContentWidth(_ attributedText: NSAttributedString) -> CGFloat {
     guard attributedText.length > 0 else { return 0 }
     let storage = NSTextStorage(attributedString: attributedText)
     let container = NSTextContainer(
@@ -65,16 +65,119 @@ import Markdown
   /// 可排序表头里箭头与文字之间的间隙。
   static let sortArrowGap: CGFloat = 4
 
+  // MARK: - 渲染（SSOT）
+
+  /// 渲染一个单元格，产出测宽与排版共用的 ``InkRenderedCell``。
+  ///
+  /// 段落样式、`baselineOffset` 与内容宽都在这里一次定案：测量侧与显示侧读同一个值，
+  /// 不存在两边属性漂移导致列宽与实际排版打架的可能。
+  ///
+  /// 排序箭头的占位**不进**产物：那是列宽分配与行内布局的事（见
+  /// `measureColumnContentWidths` 的 `sortableColumns`），与这段文字本身占多宽无关。
+  /// 因此可排序列变化时无需重新渲染。
+  static func renderCell(
+    _ cell: InkTablePreparedCell,
+    isHeader: Bool,
+    columnIndex: Int,
+    alignments: [Table.ColumnAlignment?],
+    config: InkAppearance.Table,
+    configuration: InkConfiguration
+  ) -> InkRenderedCell {
+    let baseFont = font(isHeader: isHeader, config: config, configuration: configuration)
+    let textColor: UIColor = isHeader ? config.headerColor : config.bodyColor
+
+    let textAlignment: NSTextAlignment
+    switch (columnIndex < alignments.count) ? alignments[columnIndex] : nil {
+    case .center:
+      textAlignment = .center
+    case .right:
+      textAlignment = .right
+    default:
+      textAlignment = .left
+    }
+
+    let scaledLineHeight = configuration.appearance.scaledValue(
+      config.lineHeight,
+      textStyle: .body,
+      compatibleWith: configuration.renderEnvironment.traitCollection
+    )
+    let paragraphStyle = NSMutableParagraphStyle()
+    paragraphStyle.minimumLineHeight = scaledLineHeight
+    paragraphStyle.maximumLineHeight = scaledLineHeight
+    paragraphStyle.alignment = textAlignment
+    paragraphStyle.lineBreakMode = .byCharWrapping
+
+    // 测宽专用样式：只把对齐改成左。
+    //
+    // 内容"需要多宽"与它摆在哪无关，但 `measureContentWidth` 用的是无限宽容器，
+    // 居中 / 右对齐的行片段会把 used rect 推到容器中段或末端，`usedRect` 随之
+    // 偏大甚至发散——居中列的列宽会被算成一个荒谬的数。
+    // 行高与折行方式不影响单行无限宽下的宽度，照抄即可
+    let measuringStyle = paragraphStyle
+      .mutableCopy() as? NSMutableParagraphStyle ?? NSMutableParagraphStyle()
+    measuringStyle.alignment = .left
+
+    // 按 CJK 度量算，不用 baseFont（SF）自身的 lineHeight：表格行高余量本就小
+    // （字号 14 / 行高 20 只剩 0.4pt），按 SF 算会抬 1.63pt，中文直接顶出行外。
+    // 与正文段落同一套口径，见 InkBaselineMetrics
+    let baselineOffset = InkBaselineMetrics.offset(
+      for: baseFont,
+      fixedLineHeight: scaledLineHeight
+    )
+
+    let inlineAttr = InkAttributedRenderer.renderInline(
+      preparedSource: cell.prepared,
+      configuration: configuration,
+      baseFont: baseFont,
+      textColor: textColor,
+      fallbackText: cell.original
+    )
+    let attrText = NSMutableAttributedString(attributedString: inlineAttr)
+    let fullRange = NSRange(location: 0, length: attrText.length)
+    attrText.addAttributes([
+      .paragraphStyle: measuringStyle,
+      .baselineOffset: baselineOffset,
+    ], range: fullRange)
+
+    // 先按测宽口径量，再换成显示用的对齐：两者只差 alignment，
+    // 字体 / 字形 / baselineOffset 完全同一份，仍是"按它量、用它排"
+    let contentWidth = measureContentWidth(attrText)
+    if textAlignment != .left {
+      attrText.addAttribute(.paragraphStyle, value: paragraphStyle, range: fullRange)
+    }
+
+    return InkRenderedCell(attributedText: attrText, contentWidth: contentWidth)
+  }
+
+  /// 渲染一行。
+  static func renderRow(
+    _ cells: [InkTablePreparedCell],
+    isHeader: Bool,
+    alignments: [Table.ColumnAlignment?],
+    config: InkAppearance.Table,
+    configuration: InkConfiguration
+  ) -> [InkRenderedCell] {
+    cells.enumerated().map { columnIndex, cell in
+      renderCell(
+        cell,
+        isHeader: isHeader,
+        columnIndex: columnIndex,
+        alignments: alignments,
+        config: config,
+        configuration: configuration
+      )
+    }
+  }
+
   /// 建一行并返回各列的 cell 容器。
   ///
   /// 返回 cellViews 而不在内部挂表头点击：命中要读 cell 的实际 frame，而 frame 要等
   /// 约束生效后才有值，故把"谁来处理点击"交给持有行的调用方（见 ``InkTableHeaderRowView``）。
   @discardableResult
   static func makeRow(
-    cells: [InkTablePreparedCell],
+    rendered: [InkRenderedCell],
     isHeader: Bool,
     widthMode: ColumnWidthMode,
-    alignments: [Table.ColumnAlignment?],
     config: InkAppearance.Table,
     configuration: InkConfiguration,
     sorting: InkTableSorting? = nil,
@@ -87,12 +190,10 @@ import Markdown
     let rowSorting = isHeader ? sorting : nil
 
     var cellViews: [UIView] = []
-    for (colIndex, cell) in cells.enumerated() {
+    for (colIndex, cell) in rendered.enumerated() {
       let cellView = makeCellView(
-        cell: cell,
-        isHeader: isHeader,
+        rendered: cell,
         columnIndex: colIndex,
-        alignments: alignments,
         config: config,
         configuration: configuration,
         sorting: rowSorting
@@ -132,7 +233,9 @@ import Markdown
       }
     }
 
-    for i in 1..<cellViews.count {
+    // 列间线：首列左边是表格外框，故从第二列起。空行不进这个循环——
+    // `1..<0` 构不出 Range，会直接崩
+    for i in stride(from: 1, to: cellViews.count, by: 1) {
       let vLine = UIView()
       vLine.backgroundColor = config.separatorColor
       vLine.translatesAutoresizingMaskIntoConstraints = false
@@ -149,67 +252,17 @@ import Markdown
   }
 
   static func makeCellView(
-    cell: InkTablePreparedCell,
-    isHeader: Bool,
+    rendered: InkRenderedCell,
     columnIndex: Int,
-    alignments: [Table.ColumnAlignment?],
     config: InkAppearance.Table,
     configuration: InkConfiguration,
     sorting: InkTableSorting? = nil
   ) -> UIView {
     let cellView = UIView()
-
-    let baseFont = font(isHeader: isHeader, config: config, configuration: configuration)
-    let textColor: UIColor = isHeader ? config.headerColor : config.bodyColor
-
-    let textAlignment: NSTextAlignment
-    let alignment = (columnIndex < alignments.count) ? alignments[columnIndex] : nil
-    switch alignment {
-    case .center:
-      textAlignment = .center
-    case .right:
-      textAlignment = .right
-    default:
-      textAlignment = .left
-    }
-
-    let scaledLineHeight = configuration.appearance.scaledValue(
-      config.lineHeight,
-      textStyle: .body,
-      compatibleWith: configuration.renderEnvironment.traitCollection
-    )
-    let paragraphStyle = NSMutableParagraphStyle()
-    paragraphStyle.minimumLineHeight = scaledLineHeight
-    paragraphStyle.maximumLineHeight = scaledLineHeight
-    paragraphStyle.alignment = textAlignment
-    paragraphStyle.lineBreakMode = .byCharWrapping
-
-    // 按 CJK 度量算，不用 baseFont（SF）自身的 lineHeight：表格行高余量本就小
-    // （字号 14 / 行高 20 只剩 0.4pt），按 SF 算会抬 1.63pt，中文直接顶出行外。
-    // 与正文段落同一套口径，见 InkBaselineMetrics
-    let baselineOffset = InkBaselineMetrics.offset(
-      for: baseFont,
-      fixedLineHeight: scaledLineHeight
-    )
-
-    let inlineAttr = InkAttributedRenderer.renderInline(
-      preparedSource: cell.prepared,
-      configuration: configuration,
-      baseFont: baseFont,
-      textColor: textColor,
-      fallbackText: cell.original
-    )
-    let attrText = NSMutableAttributedString(attributedString: inlineAttr)
-    let fullRange = NSRange(location: 0, length: attrText.length)
-    attrText.addAttributes([
-      .paragraphStyle: paragraphStyle,
-      .baselineOffset: baselineOffset,
-    ], range: fullRange)
-
     let isSortable = sorting?.sortableColumns.contains(columnIndex) == true
 
     let textView = InkTableCellTextView(
-      attributedText: attrText,
+      attributedText: rendered.attributedText,
       linkColor: configuration.appearance.link.color,
       linkTapHandler: configuration.linkTapHandler
     )
@@ -327,10 +380,9 @@ import Markdown
   /// - Parameter sortableColumns: 带排序箭头的列。这些列的表头要额外容纳箭头，
   ///   否则列宽按纯文字算、箭头挤得表头文字换行
   static func measureColumnContentWidths(
-    headers: [InkTablePreparedCell],
-    rows: [[InkTablePreparedCell]],
+    headers: [InkRenderedCell],
+    rows: [[InkRenderedCell]],
     config: InkAppearance.Table,
-    configuration: InkConfiguration,
     containerWidth: CGFloat,
     maximumColumnWidth: CGFloat? = nil,
     sortableColumns: Set<Int> = []
@@ -339,20 +391,11 @@ import Markdown
     // 未知容器宽不夹到 1pt 再产出等分比例；正宽到达后再测。
     guard colCount > 0, containerWidth > 0 else { return [] }
 
-    let headerFont = font(isHeader: true, config: config, configuration: configuration)
-    let bodyFont = font(isHeader: false, config: config, configuration: configuration)
     let maxColumnWidth = max(1, maximumColumnWidth ?? containerWidth * config.columnMaxWidthRatio)
     var widths: [CGFloat] = Array(repeating: 0, count: colCount)
 
     for colIndex in 0..<colCount {
-      let headerAttr = InkAttributedRenderer.renderInline(
-        preparedSource: headers[colIndex].prepared,
-        configuration: configuration,
-        baseFont: headerFont,
-        textColor: config.headerColor,
-        fallbackText: headers[colIndex].original
-      )
-      var headerWidth = measureContentWidth(headerAttr)
+      var headerWidth = headers[colIndex].contentWidth
       if sortableColumns.contains(colIndex) {
         headerWidth += InkTableSortArrow.reservedWidth + sortArrowGap
       }
@@ -360,16 +403,7 @@ import Markdown
 
       for row in rows {
         guard colIndex < row.count else { continue }
-        let cell = row[colIndex]
-        let cellAttr = InkAttributedRenderer.renderInline(
-          preparedSource: cell.prepared,
-          configuration: configuration,
-          baseFont: bodyFont,
-          textColor: config.bodyColor,
-          fallbackText: cell.original
-        )
-        let cellWidth = measureContentWidth(cellAttr)
-        widths[colIndex] = max(widths[colIndex], cellWidth)
+        widths[colIndex] = max(widths[colIndex], row[colIndex].contentWidth)
       }
       widths[colIndex] = min(widths[colIndex] + config.horizontalPadding * 2, maxColumnWidth)
     }

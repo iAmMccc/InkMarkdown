@@ -135,17 +135,43 @@ struct AccessibilityAndDynamicTypeTests {
     let accessibilityHeaderCells = headers.map { InkTableCellSource.raw($0).accepted(using: accessibility) }
     let accessibilityRowCells = rows.map { row in row.map { InkTableCellSource.raw($0).accepted(using: accessibility) } }
     let normalWidths = InkTableRenderHelper.measureColumnContentWidths(
-      headers: normalHeaderCells,
-      rows: normalRowCells,
+      headers: InkTableRenderHelper.renderRow(
+        normalHeaderCells,
+        isHeader: true,
+        alignments: [],
+        config: normal.appearance.table,
+        configuration: normal
+      ),
+      rows: normalRowCells.map {
+        InkTableRenderHelper.renderRow(
+          $0,
+          isHeader: false,
+          alignments: [],
+          config: normal.appearance.table,
+          configuration: normal
+        )
+      },
       config: normal.appearance.table,
-      configuration: normal,
       containerWidth: 2_000
     )
     let accessibilityWidths = InkTableRenderHelper.measureColumnContentWidths(
-      headers: accessibilityHeaderCells,
-      rows: accessibilityRowCells,
+      headers: InkTableRenderHelper.renderRow(
+        accessibilityHeaderCells,
+        isHeader: true,
+        alignments: [],
+        config: accessibility.appearance.table,
+        configuration: accessibility
+      ),
+      rows: accessibilityRowCells.map {
+        InkTableRenderHelper.renderRow(
+          $0,
+          isHeader: false,
+          alignments: [],
+          config: accessibility.appearance.table,
+          configuration: accessibility
+        )
+      },
       config: accessibility.appearance.table,
-      configuration: accessibility,
       containerWidth: 2_000
     )
 
