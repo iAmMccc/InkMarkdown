@@ -181,7 +181,9 @@ public extension InkAppearance {
     /// 左侧竖线宽度。
     public var barWidth: CGFloat = 3
     /// 左侧竖线颜色。
-    public var barColor: UIColor = UIColor(red: 0x66/255.0, green: 0x66/255.0, blue: 0x66/255.0, alpha: 0.1)
+    ///
+    /// 与表格分割线同口径。原来是 `#666666` 配 10% 透明度的静态色，深色模式下几乎不可见。
+    public var barColor: UIColor = .separator
 
     /// 创建默认引用块样式。
     public init() {}
@@ -343,7 +345,9 @@ public extension InkAppearance {
     /// 分割线粗细。
     public var lineThickness: CGFloat = 1
     /// 分割线颜色。
-    public var color: UIColor = UIColor(red: 0x21/255.0, green: 0x21/255.0, blue: 0x21/255.0, alpha: 0.1)
+    ///
+    /// 与表格分割线同口径。原来是 `#212121` 配 10% 透明度的静态色，深色模式下几乎不可见。
+    public var color: UIColor = .separator
     /// 分割线下方间距。
     public var spacingAfter: CGFloat = 24
 
