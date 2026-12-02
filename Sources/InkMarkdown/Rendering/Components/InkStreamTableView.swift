@@ -27,6 +27,9 @@ public final class InkStreamTableView: UIView {
   private var contentStack: UIStackView!
   private var isRebuildingForWidth = false
 
+  /// scroll 模式下横向内容宽度的约束。列宽变化时跟着更新
+  private var scrollContentWidthConstraint: NSLayoutConstraint?
+
   /// 行数变化时回调（用于通知外部更新 cell 高度）
   public var onHeightChange: (() -> Void)?
 
@@ -45,7 +48,9 @@ public final class InkStreamTableView: UIView {
       let snapshot = presentation.layout(contentWidth: contentWidth)
       lastSnapshot = snapshot
       guard snapshot.hasColumnLayout else { return }
-      rebuildAllRows(from: snapshot)
+      // 箭头与交互态都在表头行里，只有它要重建；数据行同步新列宽即可
+      replaceHeaderRow(from: snapshot)
+      syncColumnWidths(snapshot.layoutWidths)
       onHeightChange?()
     }
   }
@@ -83,8 +88,12 @@ public final class InkStreamTableView: UIView {
     defer { isRebuildingForWidth = false }
     let snapshot = presentation.layout(contentWidth: contentWidth)
     lastSnapshot = snapshot
-    if snapshot.update == .fullRebuild || pendingLayout {
+    if pendingLayout || rowViews.isEmpty {
+      // 首次拿到正宽，行视图还没建
       rebuildAllRows(from: snapshot)
+    } else {
+      // 宿主宽变化只换一组列宽，不重建：行高随之失效，由各行自己重测
+      syncColumnWidths(snapshot.layoutWidths)
     }
   }
 
@@ -125,6 +134,9 @@ public final class InkStreamTableView: UIView {
     lastSnapshot = snapshot
     guard snapshot.hasColumnLayout else { return }
     contentStack.addArrangedSubview(makeHeaderRow(from: snapshot))
+    // 表头行自己已拿到列宽，这里是为了把 scroll 模式的横向内容宽一并钉上——
+    // 不然在第一行数据到达前，容器宽还是 0（低优先级），表头末列会被拉到可视宽
+    syncColumnWidths(snapshot.layoutWidths)
     onHeightChange?()
   }
 
@@ -148,21 +160,22 @@ public final class InkStreamTableView: UIView {
     guard snapshot.hasColumnLayout else { return }
 
     switch snapshot.update {
-    case .fullRebuild:
-      rebuildAllRows(from: snapshot)
-    case .appendRow:
+    case .fullRebuild, .appendRow:
       guard let row = snapshot.renderedRows.last else { break }
-      contentStack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))
-      let rowView = UIView()
-      InkTableRenderHelper.makeRow(
-        rendered: row,
-        isHeader: false,
-        widthMode: snapshot.widthMode,
-        config: config,
-        configuration: configuration,
-        rowContainer: rowView
-      )
-      contentStack.addArrangedSubview(rowView)
+      if snapshot.update == .fullRebuild {
+        // 扩列不再整表重建：已建好的行原地换一组列宽，只有新行要建，其余行的视图实例、
+        // 渲染产物与手势全部保留（见 syncColumnWidths）。
+        //
+        // 先确认视图与已接纳的行是对齐的：rowViews 含表头，它占掉的那一个正好被
+        // "新行还没建"抵消，故对齐时两数相等。对不上（典型是未知宽阶段攒了多行、
+        // 正宽到达前一个视图都没建）就老实重建
+        guard rowViews.count == snapshot.renderedRows.count else {
+          rebuildAllRows(from: snapshot)
+          break
+        }
+        syncColumnWidths(snapshot.layoutWidths)
+      }
+      appendRowView(rendered: row, layoutWidths: snapshot.layoutWidths)
     case .none:
       break
     }
@@ -255,6 +268,14 @@ public final class InkStreamTableView: UIView {
       container.widthAnchor.constraint(greaterThanOrEqualTo: scrollView.frameLayoutGuide.widthAnchor),
     ])
 
+    // 容器宽 = 各列宽之和（列宽确定后由 syncColumnWidths 填上）。
+    // 行内手动摆 frame、不报固有宽度，横向滚动范围必须显式钉。
+    // 优先级降一档，让上面"不小于可视宽"在窄表时取胜
+    let widthConstraint = container.widthAnchor.constraint(equalToConstant: 0)
+    widthConstraint.priority = .defaultHigh
+    widthConstraint.isActive = true
+    scrollContentWidthConstraint = widthConstraint
+
     container.addSubview(stack)
     stack.translatesAutoresizingMaskIntoConstraints = false
     NSLayoutConstraint.activate([
@@ -265,40 +286,67 @@ public final class InkStreamTableView: UIView {
     ])
   }
 
-  /// 建表头行并接上排序点击。
-  private func makeHeaderRow(from snapshot: InkTableLayoutSnapshot) -> UIView {
-    let headerRow = InkTableHeaderRowView()
-    let headerCells = InkTableRenderHelper.makeRow(
+  /// 当前栈里的行视图（含表头），按显示顺序。列宽同步要遍历它
+  private var rowViews: [InkTableRowView] {
+    contentStack.arrangedSubviews.compactMap { $0 as? InkTableRowView }
+  }
+
+  /// 建表头行。排序箭头与点击由行视图自己管
+  private func makeHeaderRow(from snapshot: InkTableLayoutSnapshot) -> InkTableRowView {
+    let headerRow = InkTableRowView(
       rendered: snapshot.renderedHeaders,
       isHeader: true,
-      widthMode: snapshot.widthMode,
       config: config,
       configuration: configuration,
-      sorting: sorting,
-      rowContainer: headerRow
+      sorting: sorting
     )
-    headerRow.configure(sorting: sorting, cellViews: headerCells)
+    headerRow.updateColumnWidths(snapshot.layoutWidths)
     return headerRow
+  }
+
+  /// 原地换掉表头行，数据行不动。排序状态变化走这里
+  private func replaceHeaderRow(from snapshot: InkTableLayoutSnapshot) {
+    contentStack.arrangedSubviews.first?.removeFromSuperview()
+    contentStack.insertArrangedSubview(makeHeaderRow(from: snapshot), at: 0)
+  }
+
+  private func appendRowView(rendered: [InkRenderedCell], layoutWidths: [CGFloat]) {
+    let rowView = InkTableRowView(
+      rendered: rendered,
+      isHeader: false,
+      config: config,
+      configuration: configuration
+    )
+    rowView.updateColumnWidths(layoutWidths)
+    contentStack.addArrangedSubview(rowView)
+  }
+
+  /// 把新的列宽同步给**所有**已建好的行。
+  ///
+  /// ## 为什么不再整表重建
+  ///
+  /// 原先走 `rebuildAllRows`：摘掉全部行、用缓存的渲染产物重新建视图。行内是
+  /// Auto Layout 的时候只能这样——列宽写在约束里，改宽度就得拆约束重建。
+  ///
+  /// 改手动 frame 后列宽只是 ``InkTableRowView`` 的一个数组，同步它是 O(行数) 的纯赋值。
+  /// 流式表每吐几行就可能扩列，这个差别在长表上就是"卡住"与"无感"的区别。
+  ///
+  /// **必须同步全部行**，不能只改新行：所有行共用一组列宽才能对齐
+  private func syncColumnWidths(_ widths: [CGFloat]) {
+    guard !widths.isEmpty else { return }
+    rowViews.forEach { $0.updateColumnWidths(widths) }
+    // 容器宽 = 各列宽之和。原先靠行内各格的约束链撑出来，现在行内手动摆 frame、
+    // 不报固有宽度，必须显式钉
+    scrollContentWidthConstraint?.constant = widths.reduce(0, +)
   }
 
   private func rebuildAllRows(from snapshot: InkTableLayoutSnapshot) {
     contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-
     contentStack.addArrangedSubview(makeHeaderRow(from: snapshot))
-
     for row in snapshot.renderedRows {
-      contentStack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))
-      let rowView = UIView()
-      InkTableRenderHelper.makeRow(
-        rendered: row,
-        isHeader: false,
-        widthMode: snapshot.widthMode,
-        config: config,
-        configuration: configuration,
-        rowContainer: rowView
-      )
-      contentStack.addArrangedSubview(rowView)
+      appendRowView(rendered: row, layoutWidths: snapshot.layoutWidths)
     }
+    scrollContentWidthConstraint?.constant = snapshot.layoutWidths.reduce(0, +)
   }
 
   // MARK: - 长按复制

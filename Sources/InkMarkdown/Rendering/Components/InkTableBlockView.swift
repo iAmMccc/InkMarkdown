@@ -19,6 +19,9 @@ final class InkTableBlockView: UIView {
   private var isRebuildingForWidth = false
   private var lastSnapshot: InkTableLayoutSnapshot?
 
+  /// scroll 模式下横向内容宽度的约束。列宽变化时跟着更新
+  private var scrollContentWidthConstraint: NSLayoutConstraint?
+
   init(
     headerSources: [InkTableCellSource],
     rowSources: [[InkTableCellSource]],
@@ -71,6 +74,7 @@ final class InkTableBlockView: UIView {
     contentRoot?.removeFromSuperview()
     contentRoot = nil
     contentStack = nil
+    scrollContentWidthConstraint = nil
     if let copyGestureRecognizer {
       removeGestureRecognizer(copyGestureRecognizer)
       self.copyGestureRecognizer = nil
@@ -147,6 +151,13 @@ final class InkTableBlockView: UIView {
     guard snapshot.hasColumnLayout else { return }
 
     if let stack = contentStack {
+      // 行已经建好，宿主宽变化只换一组列宽：行视图实例、渲染产物与手势全部原地保留，
+      // 行高由各行自己重测（见 InkTableRowView.updateColumnWidths）
+      if !rowViews.isEmpty {
+        syncColumnWidths(snapshot.layoutWidths)
+        stack.layoutIfNeeded()
+        return
+      }
       if let copyGestureRecognizer {
         removeGestureRecognizer(copyGestureRecognizer)
         self.copyGestureRecognizer = nil
@@ -266,6 +277,15 @@ final class InkTableBlockView: UIView {
       container.widthAnchor.constraint(greaterThanOrEqualTo: scrollView.frameLayoutGuide.widthAnchor),
     ])
 
+    // 容器宽 = 各列宽之和。行内手动摆 frame、不报固有宽度，横向滚动范围必须显式钉。
+    // 优先级降一档，让上面"不小于可视宽"在窄表时取胜
+    let widthConstraint = container.widthAnchor.constraint(
+      equalToConstant: snapshot.layoutWidths.reduce(0, +)
+    )
+    widthConstraint.priority = .defaultHigh
+    widthConstraint.isActive = true
+    scrollContentWidthConstraint = widthConstraint
+
     let stack = UIStackView()
     stack.axis = .vertical
     stack.spacing = 0
@@ -285,38 +305,51 @@ final class InkTableBlockView: UIView {
 
   // MARK: - 填充行
 
+  /// 当前栈里的行视图（含表头），按显示顺序
+  private var rowViews: [InkTableRowView] {
+    contentStack?.arrangedSubviews.compactMap { $0 as? InkTableRowView } ?? []
+  }
+
+  private func makeRowView(
+    rendered: [InkRenderedCell],
+    isHeader: Bool,
+    layoutWidths: [CGFloat]
+  ) -> InkTableRowView {
+    let rowView = InkTableRowView(
+      rendered: rendered,
+      isHeader: isHeader,
+      config: config,
+      configuration: configuration,
+      sorting: isHeader ? sorting : nil
+    )
+    rowView.updateColumnWidths(layoutWidths)
+    return rowView
+  }
+
+  /// 把新列宽同步给所有已建好的行。见 ``InkStreamTableView`` 里的同名方法
+  private func syncColumnWidths(_ widths: [CGFloat]) {
+    guard !widths.isEmpty else { return }
+    rowViews.forEach { $0.updateColumnWidths(widths) }
+    scrollContentWidthConstraint?.constant = widths.reduce(0, +)
+  }
+
   private func populateStack(_ stack: UIStackView, snapshot: InkTableLayoutSnapshot) {
     guard snapshot.hasColumnLayout else { return }
+    // 行间分隔线由各行自己的底边线提供（见 InkTableRowView），不再往栈里插独立视图
     if !snapshot.renderedHeaders.isEmpty {
-      let headerRow = InkTableHeaderRowView()
-      let headerCells = InkTableRenderHelper.makeRow(
+      stack.addArrangedSubview(makeRowView(
         rendered: snapshot.renderedHeaders,
         isHeader: true,
-        widthMode: snapshot.widthMode,
-        config: config,
-        configuration: configuration,
-        sorting: sorting,
-        rowContainer: headerRow
-      )
-      headerRow.configure(sorting: sorting, cellViews: headerCells)
-      stack.addArrangedSubview(headerRow)
-      stack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))
+        layoutWidths: snapshot.layoutWidths
+      ))
     }
 
-    for (index, row) in snapshot.renderedRows.enumerated() {
-      let rowView = UIView()
-      InkTableRenderHelper.makeRow(
+    for row in snapshot.renderedRows {
+      stack.addArrangedSubview(makeRowView(
         rendered: row,
         isHeader: false,
-        widthMode: snapshot.widthMode,
-        config: config,
-        configuration: configuration,
-        rowContainer: rowView
-      )
-      stack.addArrangedSubview(rowView)
-      if index < snapshot.renderedRows.count - 1 {
-        stack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))
-      }
+        layoutWidths: snapshot.layoutWidths
+      ))
     }
 
     if config.enableLongPressCopy {

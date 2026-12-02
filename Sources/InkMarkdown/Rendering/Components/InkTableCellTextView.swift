@@ -11,7 +11,15 @@ final class InkTableCellTextView: UITextView, UITextViewDelegate {
 
   private let linkTapHandler: ((URL, UIView) -> Bool)?
 
-  init(attributedText: NSAttributedString, linkColor: UIColor, linkTapHandler: ((URL, UIView) -> Bool)?) {
+  /// - Parameter contentInset: 单元格内边距。由本视图自己吃掉，不再套一层只为加
+  ///   padding 的父视图——那层空壳每格要多 1 个节点 + 4 条约束，而 `textContainerInset`
+  ///   本就是为这个用途设计的，文字区 = bounds 减去它，与套父视图的结果等价
+  init(
+    attributedText: NSAttributedString,
+    linkColor: UIColor,
+    linkTapHandler: ((URL, UIView) -> Bool)?,
+    contentInset: UIEdgeInsets = .zero
+  ) {
     self.linkTapHandler = linkTapHandler
 
     let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
@@ -31,7 +39,8 @@ final class InkTableCellTextView: UITextView, UITextViewDelegate {
     // UITextView 会用自身当前 trait 重写 attributed runs，丢失注入的 Dynamic Type 档位。
     adjustsFontForContentSizeCategory = false
     backgroundColor = .clear
-    textContainerInset = .zero
+    textContainerInset = contentInset
+    contentInsetAdjustmentBehavior = .never
     dataDetectorTypes = []
     linkTextAttributes = [.foregroundColor: linkColor]
     delegate = self

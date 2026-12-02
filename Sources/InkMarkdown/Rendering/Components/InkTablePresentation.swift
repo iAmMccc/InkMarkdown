@@ -71,8 +71,11 @@ struct InkTableLayoutSnapshot {
 
   let update: Update
   let contentWidth: CGFloat
+  /// 各列内容宽（含 padding，未经容器折算）。扩列判断的比较基准
   let columnWidths: [CGFloat]
-  let widthMode: InkTableRenderHelper.ColumnWidthMode
+  /// 各行实际使用的绝对列宽，由 ``columnWidths`` 按布局模式与容器宽折算而来。
+  /// 手动摆 frame 的 ``InkTableRowView`` 只认这一组数
+  let layoutWidths: [CGFloat]
   let headers: [InkTablePreparedCell]
   let rows: [[InkTablePreparedCell]]
   /// 表头的渲染产物，与 ``headers`` 同序。建行直接消费，不再二次渲染。
@@ -209,7 +212,7 @@ struct InkTablePresentation {
       }
       return recomputeLayout(contentWidth: contentWidth, update: .fullRebuild)
     case .scroll:
-      // scroll：自然列宽不随 viewport 收缩；仍返回当前 widthMode 供 viewport 宿主使用。
+      // scroll：自然列宽不随 viewport 收缩；仍刷新 snapshot 供 viewport 宿主使用。
       if cachedColumnWidths.isEmpty {
         return recomputeLayout(contentWidth: contentWidth, update: .fullRebuild)
       }
@@ -258,23 +261,19 @@ struct InkTablePresentation {
     contentWidth: CGFloat,
     columnWidths: [CGFloat]
   ) -> InkTableLayoutSnapshot {
-    let widthMode: InkTableRenderHelper.ColumnWidthMode
-    switch layoutMode {
-    case .wrap:
-      // 带上容器宽与配置，比例里才能算进列宽下限（见 widthsToRatios）
-      widthMode = .ratio(InkTableRenderHelper.widthsToRatios(
-        columnWidths,
-        containerWidth: contentWidth > 0 ? contentWidth : nil,
-        config: config
-      ))
-    case .scroll:
-      widthMode = .fixed(columnWidths)
-    }
+    // 折算成绝对列宽：wrap 走比例分配再乘容器宽（比例里算进列宽下限，见 widthsToRatios），
+    // scroll 保持自然宽度
+    let layoutWidths = InkTableRenderHelper.layoutWidths(
+      contentWidths: columnWidths,
+      layoutMode: layoutMode,
+      containerWidth: contentWidth,
+      config: config
+    )
     return InkTableLayoutSnapshot(
       update: update,
       contentWidth: contentWidth,
       columnWidths: columnWidths,
-      widthMode: widthMode,
+      layoutWidths: layoutWidths,
       headers: headers,
       rows: rows,
       renderedHeaders: renderedHeaders,
@@ -288,7 +287,7 @@ struct InkTablePresentation {
       update: .none,
       contentWidth: 0,
       columnWidths: [],
-      widthMode: layoutMode == .wrap ? .ratio([]) : .fixed([]),
+      layoutWidths: [],
       headers: headers,
       rows: rows,
       renderedHeaders: renderedHeaders,

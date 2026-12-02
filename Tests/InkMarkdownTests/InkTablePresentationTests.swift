@@ -42,15 +42,13 @@ struct InkTablePresentationTests {
     #expect(widths.count == 2)
     #expect(filterCallCount == 2)
 
-    let row = UIView()
-    InkTableRenderHelper.makeRow(
+    let row = InkTableRowView(
       rendered: rendered,
       isHeader: false,
-      widthMode: .ratio([0.5, 0.5]),
       config: configuration.appearance.table,
-      configuration: configuration,
-      rowContainer: row
+      configuration: configuration
     )
+    row.updateColumnWidths([120, 120])
     #expect(filterCallCount == 2)
 
     let texts = textViews(in: row).map(\.attributedText.string)
@@ -110,15 +108,13 @@ struct InkTablePresentationTests {
       config: configuration.appearance.table,
       containerWidth: 320
     )
-    let row = UIView()
-    InkTableRenderHelper.makeRow(
+    let row = InkTableRowView(
       rendered: rendered,
       isHeader: true,
-      widthMode: .fixed([120]),
       config: configuration.appearance.table,
-      configuration: configuration,
-      rowContainer: row
+      configuration: configuration
     )
+    row.updateColumnWidths([120])
     #expect(filterCallCount == 0)
     #expect(textViews(in: row).contains { $0.attributedText.string.contains("@@user") })
   }

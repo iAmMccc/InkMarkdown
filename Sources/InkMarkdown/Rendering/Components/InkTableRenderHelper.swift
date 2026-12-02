@@ -6,14 +6,6 @@ import Markdown
 /// 表格行/单元格/分割线的共享构建逻辑，供 InkTableBlockView 和 InkStreamTableView 复用。
 @MainActor enum InkTableRenderHelper {
 
-  /// 列宽分配方式
-  enum ColumnWidthMode {
-    /// 按比例分配（wrap 模式）
-    case ratio([CGFloat])
-    /// 固定像素宽度（scroll 模式）
-    case fixed([CGFloat])
-  }
-
   /// 渲染与测量共用同一 trait 快照下的字体，避免 Dynamic Type 视觉值与布局值漂移。
   static func font(
     isHeader: Bool,
@@ -51,6 +43,84 @@ import Markdown
     storage.addLayoutManager(manager)
     manager.ensureLayout(for: container)
     return ceil(manager.usedRect(for: container).width)
+  }
+
+  /// 测高共用的 TextKit 三件套：只换 `textStorage` 内容与容器宽度，复用同一个 layoutManager。
+  ///
+  /// 配置必须与 ``InkTableCellTextView`` 严格一致（`lineFragmentPadding = 0`、
+  /// 不用 fontLeading），否则"按 A 量、用 B 排"会差一行。
+  ///
+  /// 测宽那边每次新建（见 `measureContentWidth`），这边复用：测高是热路径——表格每一个
+  /// 折行的格子都要问一次，长表上成百上千次。本类型是 `@MainActor`，共享不需要加锁。
+  private static let measuringStorage: NSTextStorage = {
+    let storage = NSTextStorage()
+    let container = NSTextContainer(
+      size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
+    )
+    container.lineFragmentPadding = 0
+    let manager = InkMarkdownLayoutManager()
+    manager.usesFontLeading = false
+    manager.addTextContainer(container)
+    storage.addLayoutManager(manager)
+    return storage
+  }()
+
+  /// 给定文字区宽度时，这段富文本占的高度。**不建视图。**
+  static func textHeight(of attributedText: NSAttributedString, forWidth width: CGFloat) -> CGFloat {
+    guard attributedText.length > 0 else { return 0 }
+    let storage = measuringStorage
+    guard let manager = storage.layoutManagers.first,
+          let container = manager.textContainers.first else { return 0 }
+    storage.setAttributedString(attributedText)
+    container.size = CGSize(width: max(width, 1), height: .greatestFiniteMagnitude)
+    manager.ensureLayout(for: container)
+    return ceil(manager.usedRect(for: container).height)
+  }
+
+  /// 这段富文本首行基线距行盒顶端多远。
+  ///
+  /// 表头右侧的排序箭头按它定位。不自己按 `lineHeight + descender` 推算：那个关系只在
+  /// `lineHeight` 不小于字体自然行高时成立，而大字号档位下行高可能反而偏小，此时
+  /// TextKit 的分配规则不同，推算会偏。
+  ///
+  /// **不复用 `measuringStorage`**：那个 storage 空着建、用时才 `setAttributedString`，
+  /// 这种用法在字体自然行高明显超过 `lineHeight` 时给出的基线与真实 `UITextView` 不一致，
+  /// 而新建 storage 处处相同。只有可排序的表头格会走到这里，每表数格，这点开销换准确值。
+  static func firstBaselineOffset(of attributedText: NSAttributedString) -> CGFloat? {
+    guard attributedText.length > 0 else { return nil }
+    let container = NSTextContainer(
+      size: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+    )
+    container.lineFragmentPadding = 0
+    let manager = InkMarkdownLayoutManager()
+    manager.usesFontLeading = false
+    manager.addTextContainer(container)
+    let storage = NSTextStorage(attributedString: attributedText)
+    storage.addLayoutManager(manager)
+    manager.ensureLayout(for: container)
+    guard manager.numberOfGlyphs > 0 else { return nil }
+    return manager.location(forGlyphAt: 0).y
+  }
+
+  /// 把各列内容宽折算成各行实际使用的**绝对**列宽。
+  ///
+  /// 手动摆 frame 的行只认绝对数（见 ``InkTableRowView``）：
+  /// - wrap：先转比例（带列宽下限与"富余给末列"的分配策略），再乘容器宽；
+  /// - scroll：各列保持自然宽度，内容宽就是列宽，由外层 `UIScrollView` 提供 viewport。
+  static func layoutWidths(
+    contentWidths: [CGFloat],
+    layoutMode: InkTableLayoutMode,
+    containerWidth: CGFloat,
+    config: InkAppearance.Table
+  ) -> [CGFloat] {
+    switch layoutMode {
+    case .wrap:
+      guard containerWidth > 0 else { return contentWidths }
+      return widthsToRatios(contentWidths, containerWidth: containerWidth, config: config)
+        .map { $0 * containerWidth }
+    case .scroll:
+      return contentWidths
+    }
   }
 
   /// 返回表格内容区宽度。列宽上限、测量和实际 row 约束必须使用同一输入，
@@ -167,159 +237,6 @@ import Markdown
         configuration: configuration
       )
     }
-  }
-
-  /// 建一行并返回各列的 cell 容器。
-  ///
-  /// 返回 cellViews 而不在内部挂表头点击：命中要读 cell 的实际 frame，而 frame 要等
-  /// 约束生效后才有值，故把"谁来处理点击"交给持有行的调用方（见 ``InkTableHeaderRowView``）。
-  @discardableResult
-  static func makeRow(
-    rendered: [InkRenderedCell],
-    isHeader: Bool,
-    widthMode: ColumnWidthMode,
-    config: InkAppearance.Table,
-    configuration: InkConfiguration,
-    sorting: InkTableSorting? = nil,
-    rowContainer: UIView
-  ) -> [UIView] {
-    if isHeader {
-      rowContainer.backgroundColor = config.headerBackgroundColor
-    }
-    // 排序只作用于表头；数据行传 nil，免得每个 cell 再判一次
-    let rowSorting = isHeader ? sorting : nil
-
-    var cellViews: [UIView] = []
-    for (colIndex, cell) in rendered.enumerated() {
-      let cellView = makeCellView(
-        rendered: cell,
-        columnIndex: colIndex,
-        config: config,
-        configuration: configuration,
-        sorting: rowSorting
-      )
-      cellView.translatesAutoresizingMaskIntoConstraints = false
-      rowContainer.addSubview(cellView)
-      cellViews.append(cellView)
-    }
-
-    for (colIndex, cellView) in cellViews.enumerated() {
-      let top = cellView.topAnchor.constraint(equalTo: rowContainer.topAnchor)
-      let bottom = cellView.bottomAnchor.constraint(equalTo: rowContainer.bottomAnchor)
-      bottom.priority = .defaultHigh
-      let bottomLimit = cellView.bottomAnchor.constraint(lessThanOrEqualTo: rowContainer.bottomAnchor)
-      NSLayoutConstraint.activate([top, bottom, bottomLimit])
-
-      if colIndex == 0 {
-        cellView.leadingAnchor.constraint(equalTo: rowContainer.leadingAnchor).isActive = true
-      } else {
-        cellView.leadingAnchor.constraint(equalTo: cellViews[colIndex - 1].trailingAnchor).isActive = true
-      }
-      if colIndex == cellViews.count - 1 {
-        cellView.trailingAnchor.constraint(equalTo: rowContainer.trailingAnchor).isActive = true
-      }
-
-      switch widthMode {
-      case .ratio(let ratios):
-        if colIndex < ratios.count && colIndex < cellViews.count - 1 {
-          cellView.widthAnchor.constraint(equalTo: rowContainer.widthAnchor, multiplier: ratios[colIndex]).isActive = true
-        }
-      case .fixed(let widths):
-        if colIndex < widths.count && colIndex < cellViews.count - 1 {
-          let wc = cellView.widthAnchor.constraint(equalToConstant: widths[colIndex])
-          wc.priority = .required
-          wc.isActive = true
-        }
-      }
-    }
-
-    // 列间线：首列左边是表格外框，故从第二列起。空行不进这个循环——
-    // `1..<0` 构不出 Range，会直接崩
-    for i in stride(from: 1, to: cellViews.count, by: 1) {
-      let vLine = UIView()
-      vLine.backgroundColor = config.separatorColor
-      vLine.translatesAutoresizingMaskIntoConstraints = false
-      rowContainer.addSubview(vLine)
-      NSLayoutConstraint.activate([
-        vLine.leadingAnchor.constraint(equalTo: cellViews[i].leadingAnchor),
-        vLine.topAnchor.constraint(equalTo: rowContainer.topAnchor),
-        vLine.bottomAnchor.constraint(equalTo: rowContainer.bottomAnchor),
-        vLine.widthAnchor.constraint(equalToConstant: config.separatorThickness),
-      ])
-    }
-
-    return cellViews
-  }
-
-  static func makeCellView(
-    rendered: InkRenderedCell,
-    columnIndex: Int,
-    config: InkAppearance.Table,
-    configuration: InkConfiguration,
-    sorting: InkTableSorting? = nil
-  ) -> UIView {
-    let cellView = UIView()
-    let isSortable = sorting?.sortableColumns.contains(columnIndex) == true
-
-    let textView = InkTableCellTextView(
-      attributedText: rendered.attributedText,
-      linkColor: configuration.appearance.link.color,
-      linkTapHandler: configuration.linkTapHandler
-    )
-    textView.translatesAutoresizingMaskIntoConstraints = false
-    if isSortable {
-      // 可排序表头格的点击要整格生效。UITextView 可选中、会参与手势竞争，
-      // 把它从触摸链里摘出去，点击才稳定落到表头行上（见 InkTableHeaderRowView）。
-      // 代价是该列表头的文字不可选、其中的链接点不了——排序列的表头是标签而非内容，
-      // 这个取舍只影响显式配置为可排序的列。
-      textView.isUserInteractionEnabled = false
-    }
-    textView.setContentCompressionResistancePriority(.required, for: .vertical)
-    textView.setContentHuggingPriority(.required, for: .vertical)
-
-    cellView.addSubview(textView)
-    // 可排序列在文字右侧留出箭头的位置；测宽侧用同一个加码（见 measureColumnContentWidths），
-    // 两边不一致就会把表头文字挤到换行
-    let textTrailingInset = isSortable
-      ? config.horizontalPadding + InkTableSortArrow.reservedWidth + sortArrowGap
-      : config.horizontalPadding
-    NSLayoutConstraint.activate([
-      textView.leadingAnchor.constraint(equalTo: cellView.leadingAnchor, constant: config.horizontalPadding),
-      textView.trailingAnchor.constraint(equalTo: cellView.trailingAnchor, constant: -textTrailingInset),
-      textView.topAnchor.constraint(equalTo: cellView.topAnchor, constant: config.verticalPadding),
-      textView.bottomAnchor.constraint(equalTo: cellView.bottomAnchor, constant: -config.verticalPadding),
-    ])
-
-    if isSortable, let sorting {
-      let arrow = InkTableSortArrow(
-        activeColor: config.headerColor,
-        inactiveColor: config.headerColor.withAlphaComponent(0.35)
-      )
-      arrow.apply(order: sorting.order(forColumn: columnIndex))
-      // 未结束吐字时整体压暗，表示现在点不了
-      arrow.alpha = sorting.isInteractive ? 1 : InkTableSortArrow.disabledAlpha
-      arrow.translatesAutoresizingMaskIntoConstraints = false
-      cellView.addSubview(arrow)
-      let size = arrow.intrinsicContentSize
-      NSLayoutConstraint.activate([
-        arrow.trailingAnchor.constraint(equalTo: cellView.trailingAnchor, constant: -config.horizontalPadding),
-        arrow.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
-        arrow.widthAnchor.constraint(equalToConstant: size.width),
-        arrow.heightAnchor.constraint(equalToConstant: size.height),
-      ])
-    }
-
-    return cellView
-  }
-
-
-
-  static func makeSeparator(config: InkAppearance.Table) -> UIView {
-    let separator = UIView()
-    separator.backgroundColor = config.separatorColor
-    separator.translatesAutoresizingMaskIntoConstraints = false
-    separator.heightAnchor.constraint(equalToConstant: config.separatorThickness).isActive = true
-    return separator
   }
 
   static func makeContainer(config: InkAppearance.Table) -> UIView {
