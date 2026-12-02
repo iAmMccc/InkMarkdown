@@ -433,10 +433,12 @@ private struct InkRenderer {
     let lh = scaledValue(appearance.heading.lineHeight(forLevel: level), textStyle: textStyle)
     let spacing = scaledValue(appearance.heading.spacingAfter(forLevel: level), textStyle: textStyle)
 
-    // 标题派生：bold + 标题字号 + 标题色。行内子节点在此基础上再派生
+    let weight = appearance.heading.fontWeight(forLevel: level)
+
+    // 标题派生：标题字重 + 标题字号 + 标题色。行内子节点在此基础上再派生
     // （inlineCode 会 monospaced() 重置回等宽、link 会 coloring() 改色），互不覆盖。
     var headingContext = InkTextContext(
-      font: scaledFont(UIFont.systemFont(ofSize: size, weight: .bold), textStyle: textStyle),
+      font: scaledFont(UIFont.systemFont(ofSize: size, weight: weight), textStyle: textStyle),
       foregroundColor: appearance.heading.color,
       appearance: appearance,
       renderEnvironment: configuration.renderEnvironment

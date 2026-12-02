@@ -125,16 +125,23 @@ public extension InkAppearance {
   struct Heading: Sendable {
     /// H1 字号。
     public var h1FontSize: CGFloat = 19
-    /// H2~H5 统一字号。
+    /// H2~H6 统一字号。
     public var fontSize: CGFloat = 17
     /// H1 行高。
     public var h1LineHeight: CGFloat = 30
-    /// H2~H5 行高。
+    /// H2~H6 行高。
     public var lineHeight: CGFloat = 28
     /// H1 距下方内容间距。
     public var h1SpacingAfter: CGFloat = 16
-    /// H2~H5 距下方内容间距。
+    /// H2~H6 距下方内容间距。
     public var spacingAfter: CGFloat = 8
+    /// H1 字重。
+    public var h1FontWeight: UIFont.Weight = .bold
+    /// H2~H6 统一字重。
+    ///
+    /// 开放配置而非固定 `.bold`：中文 Bold 与 Semibold 的观感差别比西文明显，
+    /// 整屏长文里标题用 Bold 会偏重，宿主需要能换成 `.semibold`。
+    public var fontWeight: UIFont.Weight = .bold
     /// 标题颜色。
     public var color: UIColor = .label
 
@@ -142,9 +149,10 @@ public extension InkAppearance {
     public init() {}
 
     /// 取指定标题级别的字号。
-    /// // 为什么 H1 特殊、H2–H5 与正文同值：
-    /// // 默认设计上，仅 H1 作为主要大标题被着重放大；H2–H5 在字号上与正文保持一致（17pt），
-    /// // 通过字重（加粗）和上下文留白来区分层级，实现克制而精巧的排版。
+    ///
+    /// 为什么 H1 特殊、H2–H6 与正文同值：默认设计上，仅 H1 作为主要大标题被着重放大；
+    /// H2–H6 在字号上与正文保持一致（17pt），通过字重（加粗）和上下文留白来区分层级，
+    /// 实现克制而精巧的排版。
     public func fontSize(forLevel level: Int) -> CGFloat {
       level == 1 ? h1FontSize : fontSize
     }
@@ -157,6 +165,11 @@ public extension InkAppearance {
     /// 取指定标题级别的下方间距。
     public func spacingAfter(forLevel level: Int) -> CGFloat {
       level == 1 ? h1SpacingAfter : spacingAfter
+    }
+
+    /// 取指定标题级别的字重。
+    public func fontWeight(forLevel level: Int) -> UIFont.Weight {
+      level == 1 ? h1FontWeight : fontWeight
     }
   }
 }
