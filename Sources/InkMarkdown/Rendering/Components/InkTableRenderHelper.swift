@@ -38,6 +38,14 @@ import Markdown
     return max(1, available - config.horizontalInset * 2)
   }
 
+  /// 可排序表头里箭头与文字之间的间隙。
+  static let sortArrowGap: CGFloat = 4
+
+  /// 建一行并返回各列的 cell 容器。
+  ///
+  /// 返回 cellViews 而不在内部挂表头点击：命中要读 cell 的实际 frame，而 frame 要等
+  /// 约束生效后才有值，故把"谁来处理点击"交给持有行的调用方（见 ``InkTableHeaderRowView``）。
+  @discardableResult
   static func makeRow(
     cells: [InkTablePreparedCell],
     isHeader: Bool,
@@ -45,11 +53,14 @@ import Markdown
     alignments: [Table.ColumnAlignment?],
     config: InkAppearance.Table,
     configuration: InkConfiguration,
+    sorting: InkTableSorting? = nil,
     rowContainer: UIView
-  ) {
+  ) -> [UIView] {
     if isHeader {
       rowContainer.backgroundColor = config.headerBackgroundColor
     }
+    // 排序只作用于表头；数据行传 nil，免得每个 cell 再判一次
+    let rowSorting = isHeader ? sorting : nil
 
     var cellViews: [UIView] = []
     for (colIndex, cell) in cells.enumerated() {
@@ -59,7 +70,8 @@ import Markdown
         columnIndex: colIndex,
         alignments: alignments,
         config: config,
-        configuration: configuration
+        configuration: configuration,
+        sorting: rowSorting
       )
       cellView.translatesAutoresizingMaskIntoConstraints = false
       rowContainer.addSubview(cellView)
@@ -108,6 +120,8 @@ import Markdown
         vLine.widthAnchor.constraint(equalToConstant: config.separatorThickness),
       ])
     }
+
+    return cellViews
   }
 
   static func makeCellView(
@@ -116,7 +130,8 @@ import Markdown
     columnIndex: Int,
     alignments: [Table.ColumnAlignment?],
     config: InkAppearance.Table,
-    configuration: InkConfiguration
+    configuration: InkConfiguration,
+    sorting: InkTableSorting? = nil
   ) -> UIView {
     let cellView = UIView()
 
@@ -161,22 +176,55 @@ import Markdown
       .baselineOffset: baselineOffset,
     ], range: fullRange)
 
+    let isSortable = sorting?.sortableColumns.contains(columnIndex) == true
+
     let textView = InkTableCellTextView(
       attributedText: attrText,
       linkColor: configuration.appearance.link.color,
       linkTapHandler: configuration.linkTapHandler
     )
     textView.translatesAutoresizingMaskIntoConstraints = false
+    if isSortable {
+      // 可排序表头格的点击要整格生效。UITextView 可选中、会参与手势竞争，
+      // 把它从触摸链里摘出去，点击才稳定落到表头行上（见 InkTableHeaderRowView）。
+      // 代价是该列表头的文字不可选、其中的链接点不了——排序列的表头是标签而非内容，
+      // 这个取舍只影响显式配置为可排序的列。
+      textView.isUserInteractionEnabled = false
+    }
     textView.setContentCompressionResistancePriority(.required, for: .vertical)
     textView.setContentHuggingPriority(.required, for: .vertical)
 
     cellView.addSubview(textView)
+    // 可排序列在文字右侧留出箭头的位置；测宽侧用同一个加码（见 measureColumnContentWidths），
+    // 两边不一致就会把表头文字挤到换行
+    let textTrailingInset = isSortable
+      ? config.horizontalPadding + InkTableSortArrow.reservedWidth + sortArrowGap
+      : config.horizontalPadding
     NSLayoutConstraint.activate([
       textView.leadingAnchor.constraint(equalTo: cellView.leadingAnchor, constant: config.horizontalPadding),
-      textView.trailingAnchor.constraint(equalTo: cellView.trailingAnchor, constant: -config.horizontalPadding),
+      textView.trailingAnchor.constraint(equalTo: cellView.trailingAnchor, constant: -textTrailingInset),
       textView.topAnchor.constraint(equalTo: cellView.topAnchor, constant: config.verticalPadding),
       textView.bottomAnchor.constraint(equalTo: cellView.bottomAnchor, constant: -config.verticalPadding),
     ])
+
+    if isSortable, let sorting {
+      let arrow = InkTableSortArrow(
+        activeColor: config.headerColor,
+        inactiveColor: config.headerColor.withAlphaComponent(0.35)
+      )
+      arrow.apply(order: sorting.order(forColumn: columnIndex))
+      // 未结束吐字时整体压暗，表示现在点不了
+      arrow.alpha = sorting.isInteractive ? 1 : InkTableSortArrow.disabledAlpha
+      arrow.translatesAutoresizingMaskIntoConstraints = false
+      cellView.addSubview(arrow)
+      let size = arrow.intrinsicContentSize
+      NSLayoutConstraint.activate([
+        arrow.trailingAnchor.constraint(equalTo: cellView.trailingAnchor, constant: -config.horizontalPadding),
+        arrow.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
+        arrow.widthAnchor.constraint(equalToConstant: size.width),
+        arrow.heightAnchor.constraint(equalToConstant: size.height),
+      ])
+    }
 
     return cellView
   }
@@ -246,13 +294,16 @@ import Markdown
   /// wrap 模式传入默认上限；scroll 模式可传入无穷上限，保留内容的自然宽度，
   /// 由外层 UIScrollView 提供 viewport。
   /// 使用渲染后的 attributed string 测量，自动适配所有内联样式。
+  /// - Parameter sortableColumns: 带排序箭头的列。这些列的表头要额外容纳箭头，
+  ///   否则列宽按纯文字算、箭头挤得表头文字换行
   static func measureColumnContentWidths(
     headers: [InkTablePreparedCell],
     rows: [[InkTablePreparedCell]],
     config: InkAppearance.Table,
     configuration: InkConfiguration,
     containerWidth: CGFloat,
-    maximumColumnWidth: CGFloat? = nil
+    maximumColumnWidth: CGFloat? = nil,
+    sortableColumns: Set<Int> = []
   ) -> [CGFloat] {
     let colCount = headers.count
     // 未知容器宽不夹到 1pt 再产出等分比例；正宽到达后再测。
@@ -271,7 +322,10 @@ import Markdown
         textColor: config.headerColor,
         fallbackText: headers[colIndex].original
       )
-      let headerWidth = ceil(headerAttr.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), options: .usesLineFragmentOrigin, context: nil).width)
+      var headerWidth = ceil(headerAttr.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), options: .usesLineFragmentOrigin, context: nil).width)
+      if sortableColumns.contains(colIndex) {
+        headerWidth += InkTableSortArrow.reservedWidth + sortArrowGap
+      }
       widths[colIndex] = headerWidth
 
       for row in rows {

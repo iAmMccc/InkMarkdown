@@ -16,10 +16,12 @@
 - **P0-2 列表 marker 流式稳定**：新增 `InkListMarkerMetrics` + `InkAppearance.List.reservedMarkerDigits=2`，缩进按预留位数算、与项数解耦。**保留 Ink 的 `context.font` 上下文继承**（勿照搬 QXB 的 systemFont 退化），仅有序列表取 monospacedDigit 变体。改 `InkAttributedRenderer.swift:397-417`。（排版 + 流式 + 配置三维共识）
 - **P0-3 富文本递归深度防护**：`maxInlineDepth=64` + 子树摊平降级，接到 Ink `InkRenderer` 递归入口。Ink 当前无界递归，病态嵌套（`**`×150、`>`×200）在流式小栈队列会崩。来源 QXB `InkAttributedRenderer.swift:219,887`。
 - **P0-4 表格排序（文件拷入）**：`InkTableSorting` + `InkTableSortArrow` 零依赖，原样拷入 Ink。
+  **与 P1-5 合并为一次落地**：只拷文件不接线，拷进来的就是死代码——这与"QXB `InkLineClassifier.image`
+  未接线故不迁"用的是同一把尺子。
 
 ## P1 — 高价值，需在 Ink 架构上适配 / 接线
 
-- **P1-5 表格排序接线**：Ink 无 `InkTableRowView`，在约束式表格上重写——箭头约束到表头 cell trailing、header 挂点击读实际 cell frame 命中、Reuse 判等纳入 sorting、流式未完置灰。牵动 `InkTableBlock`/`InkTableBlockView`/`InkTableRenderHelper`/`InkTablePresentation`/`InkStreamTableView`/`InkAppearance`。
+- **P1-5 表格排序接线**（已随 P0-4 一并落地）：Ink 无 `InkTableRowView`，在约束式表格上重写——箭头约束到表头 cell trailing、header 挂点击读实际 cell frame 命中、Reuse 判等纳入 sorting、流式未完置灰。牵动 `InkTableBlock`/`InkTableBlockView`/`InkTableRenderHelper`/`InkTablePresentation`/`InkStreamTableView`/`InkAppearance`。
 - **P1-6 `InkStreamPacer` 时间基节奏**：纯 struct。把 `onDisplayFrame` 的整数 `charactersPerFrame` 换成按字/秒累积（60/120Hz 一致），`DisplayLinkTarget.onFrame` 取真实帧时长。**保留 `charactersPerFrame` 作关闭回退，不破坏 API**。（分歧已调和：流式维度实证 Ink 无等价，`Continuity/Session` 是块提升、与节奏正交）
 - **P1-7 行内代码背景纵向对齐 + 多行切分**：`InkMarkdownLayoutManager` 读 `baselineOffset` + `splitByLines`。**排除** `<mark>` 高亮色带（业务）。与 P1-10 基线口径绑定。
 - **P1-8 深色默认色 `.separator`**：blockquote 竖线 + 分割线，替 Ink 硬编码静态 rgba（深色几乎不可见）。仅默认值改动。

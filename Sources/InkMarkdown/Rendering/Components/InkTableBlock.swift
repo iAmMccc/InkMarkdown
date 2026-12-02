@@ -20,6 +20,12 @@ public struct InkTableBlock: InkRenderableBlock, InkReusableBlock {
   /// 完整渲染配置：单元格行内内容据此复用 `inlineSyntaxes` / `linkTapHandler`。
   public var configuration: InkConfiguration
 
+  /// 表头排序配置。nil（默认）时表头无箭头、不可点，与未支持排序时完全一致。
+  ///
+  /// 排序由调用方执行：收到 ``InkTableSorting/onHeaderTap`` 后自行排好 `rows`、
+  /// 更新 ``InkTableSorting/current``，再用新的 block 更新视图。
+  public var sorting: InkTableSorting?
+
   /// 内部单元格来源：原文与 prepared 绑定，供呈现层一次性接纳。
   let headerSources: [InkTableCellSource]
   let rowSources: [[InkTableCellSource]]
@@ -77,7 +83,8 @@ public struct InkTableBlock: InkRenderableBlock, InkReusableBlock {
       alignments: alignments,
       layoutMode: layoutMode,
       config: config,
-      configuration: configuration
+      configuration: configuration,
+      sorting: sorting
     )
   }
 
@@ -90,7 +97,8 @@ public struct InkTableBlock: InkRenderableBlock, InkReusableBlock {
       alignments: alignments,
       layoutMode: layoutMode,
       config: config,
-      configuration: configuration
+      configuration: configuration,
+      sorting: sorting
     )
     return true
   }
@@ -105,6 +113,7 @@ public struct InkTableBlock: InkRenderableBlock, InkReusableBlock {
       && config == previous.config
       && headerSources == previous.headerSources
       && rowSources == previous.rowSources
+      && InkTableSorting.haveEquivalentPresentation(sorting, previous.sorting)
       && configuration.isSemanticallyEqualTo(previous.configuration)
   }
 }

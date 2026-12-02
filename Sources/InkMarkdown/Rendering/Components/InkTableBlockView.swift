@@ -9,6 +9,7 @@ final class InkTableBlockView: UIView {
   private var layoutMode: InkTableLayoutMode
   private var config: InkAppearance.Table
   private var configuration: InkConfiguration
+  private var sorting: InkTableSorting?
 
   private var contentRoot: UIView?
   private var contentStack: UIStackView?
@@ -24,16 +25,19 @@ final class InkTableBlockView: UIView {
     alignments: [Table.ColumnAlignment?],
     layoutMode: InkTableLayoutMode,
     config: InkAppearance.Table,
-    configuration: InkConfiguration
+    configuration: InkConfiguration,
+    sorting: InkTableSorting? = nil
   ) {
     self.layoutMode = layoutMode
     self.config = config
     self.configuration = configuration
+    self.sorting = sorting
     self.presentation = InkTablePresentation(
       layoutMode: layoutMode,
       config: config,
       configuration: configuration
     )
+    self.presentation.sortableColumns = sorting?.sortableColumns ?? []
     super.init(frame: .zero)
     accept(headerSources: headerSources, rowSources: rowSources, alignments: alignments)
     setup()
@@ -50,16 +54,19 @@ final class InkTableBlockView: UIView {
     alignments: [Table.ColumnAlignment?],
     layoutMode: InkTableLayoutMode,
     config: InkAppearance.Table,
-    configuration: InkConfiguration
+    configuration: InkConfiguration,
+    sorting: InkTableSorting? = nil
   ) {
     self.layoutMode = layoutMode
     self.config = config
     self.configuration = configuration
+    self.sorting = sorting
     presentation = InkTablePresentation(
       layoutMode: layoutMode,
       config: config,
       configuration: configuration
     )
+    presentation.sortableColumns = sorting?.sortableColumns ?? []
     lastMeasuredContentWidth = 0
     contentRoot?.removeFromSuperview()
     contentRoot = nil
@@ -281,16 +288,18 @@ final class InkTableBlockView: UIView {
   private func populateStack(_ stack: UIStackView, snapshot: InkTableLayoutSnapshot) {
     guard snapshot.hasColumnLayout else { return }
     if !snapshot.headers.isEmpty {
-      let headerRow = UIView()
-      InkTableRenderHelper.makeRow(
+      let headerRow = InkTableHeaderRowView()
+      let headerCells = InkTableRenderHelper.makeRow(
         cells: snapshot.headers,
         isHeader: true,
         widthMode: snapshot.widthMode,
         alignments: snapshot.alignments,
         config: config,
         configuration: configuration,
+        sorting: sorting,
         rowContainer: headerRow
       )
+      headerRow.configure(sorting: sorting, cellViews: headerCells)
       stack.addArrangedSubview(headerRow)
       stack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))
     }

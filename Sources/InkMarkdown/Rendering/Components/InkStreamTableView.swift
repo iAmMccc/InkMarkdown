@@ -30,6 +30,26 @@ public final class InkStreamTableView: UIView {
   /// 行数变化时回调（用于通知外部更新 cell 高度）
   public var onHeightChange: (() -> Void)?
 
+  /// 表头排序配置。nil（默认）时表头无箭头、不可点。
+  ///
+  /// 流式进行中把 ``InkTableSorting/isInteractive`` 置 false，箭头置灰且不响应点击——
+  /// 那时数据还在追加，让用户排序会排到一半又来新行。吐字结束后置 true 即可。
+  /// 赋值后已渲染的表头会立即重建以反映新状态。
+  public var sorting: InkTableSorting? {
+    didSet {
+      presentation.sortableColumns = sorting?.sortableColumns ?? []
+      // 箭头占位会改列宽，拿旧 snapshot 重建会把表头文字挤到换行，故先重算列布局
+      guard lastSnapshot?.hasColumnLayout == true else { return }
+      let contentWidth = currentLayoutContentWidth
+      guard contentWidth > 0 else { return }
+      let snapshot = presentation.layout(contentWidth: contentWidth)
+      lastSnapshot = snapshot
+      guard snapshot.hasColumnLayout else { return }
+      rebuildAllRows(from: snapshot)
+      onHeightChange?()
+    }
+  }
+
   public init(layoutMode: InkTableLayoutMode = .wrap, configuration: InkConfiguration = .standard) {
     self.layoutMode = layoutMode
     self.config = configuration.appearance.table
@@ -104,17 +124,7 @@ public final class InkStreamTableView: UIView {
     }
     lastSnapshot = snapshot
     guard snapshot.hasColumnLayout else { return }
-    let headerRow = UIView()
-    InkTableRenderHelper.makeRow(
-      cells: snapshot.headers,
-      isHeader: true,
-      widthMode: snapshot.widthMode,
-      alignments: snapshot.alignments,
-      config: config,
-      configuration: configuration,
-      rowContainer: headerRow
-    )
-    contentStack.addArrangedSubview(headerRow)
+    contentStack.addArrangedSubview(makeHeaderRow(from: snapshot))
     onHeightChange?()
   }
 
@@ -256,20 +266,27 @@ public final class InkStreamTableView: UIView {
     ])
   }
 
-  private func rebuildAllRows(from snapshot: InkTableLayoutSnapshot) {
-    contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-
-    let headerRow = UIView()
-    InkTableRenderHelper.makeRow(
+  /// 建表头行并接上排序点击。
+  private func makeHeaderRow(from snapshot: InkTableLayoutSnapshot) -> UIView {
+    let headerRow = InkTableHeaderRowView()
+    let headerCells = InkTableRenderHelper.makeRow(
       cells: snapshot.headers,
       isHeader: true,
       widthMode: snapshot.widthMode,
       alignments: snapshot.alignments,
       config: config,
       configuration: configuration,
+      sorting: sorting,
       rowContainer: headerRow
     )
-    contentStack.addArrangedSubview(headerRow)
+    headerRow.configure(sorting: sorting, cellViews: headerCells)
+    return headerRow
+  }
+
+  private func rebuildAllRows(from snapshot: InkTableLayoutSnapshot) {
+    contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+
+    contentStack.addArrangedSubview(makeHeaderRow(from: snapshot))
 
     for row in snapshot.rows {
       contentStack.addArrangedSubview(InkTableRenderHelper.makeSeparator(config: config))

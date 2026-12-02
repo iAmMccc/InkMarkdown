@@ -101,6 +101,15 @@ struct InkTablePresentation {
   private var cachedColumnWidths: [CGFloat] = []
   private var hasAcceptedHeaders = false
 
+  /// 带排序箭头的列。只参与测宽（表头要为箭头留位），不参与接纳与命中。
+  var sortableColumns: Set<Int> = [] {
+    didSet {
+      guard sortableColumns != oldValue else { return }
+      // 箭头占位变了，已缓存的列宽随之失效
+      cachedColumnWidths = []
+    }
+  }
+
   init(
     layoutMode: InkTableLayoutMode,
     config: InkAppearance.Table? = nil,
@@ -216,7 +225,8 @@ struct InkTablePresentation {
       config: config,
       configuration: configuration,
       containerWidth: contentWidth,
-      maximumColumnWidth: maximumColumnWidth
+      maximumColumnWidth: maximumColumnWidth,
+      sortableColumns: sortableColumns
     )
     lastContentWidth = contentWidth
     cachedColumnWidths = widths
