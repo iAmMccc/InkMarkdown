@@ -41,8 +41,12 @@ public struct InkAttributedRenderer {
     configuration: InkConfiguration
   ) -> NSAttributedString {
     let effectiveConfiguration = configuration.withResolvedRenderEnvironmentIfNeeded()
-    let document = InkParser.parse(preparedSource.value)
     let renderer = InkRenderer(configuration: effectiveConfiguration)
+    // 纯文本模式在解析之前分流：解析完就拿不回原文了（见 InkConfiguration.isPlainText）
+    if effectiveConfiguration.isPlainText {
+      return renderer.renderPlainText(preparedSource.value)
+    }
+    let document = InkParser.parse(preparedSource.value)
     return renderer.renderDocument(document)
   }
 
@@ -139,6 +143,14 @@ public struct InkAttributedRenderer {
     fallbackText: String = ""
   ) -> NSAttributedString {
     let effectiveConfiguration = configuration.withResolvedRenderEnvironmentIfNeeded()
+    // 纯文本模式不认任何标记，直接按调用方给的字体与颜色出一段文字。
+    // 段落属性仍由调用方控制，与本入口的既有契约一致
+    if effectiveConfiguration.isPlainText {
+      return NSAttributedString(string: preparedSource.value, attributes: [
+        .font: baseFont,
+        .foregroundColor: textColor,
+      ])
+    }
     let document = InkParser.parse(preparedSource.value)
     guard let paragraph = document.children.first(where: { $0 is Paragraph }) as? Paragraph else {
       return NSAttributedString(string: fallbackText.isEmpty ? preparedSource.value : fallbackText, attributes: [
@@ -215,6 +227,26 @@ private struct InkRenderer {
 
   func renderDocument(_ document: Document) -> NSAttributedString {
     renderBlockSequence(Array(document.children), context: bodyContext)
+  }
+
+  /// 纯文本渲染：整段按正文样式出一个段落，不解析任何 Markdown 标记。
+  ///
+  /// 走 `bodyContext` + `applyFixedLineHeight` 而不另搭一套度量：行高、基线偏移、
+  /// Dynamic Type 缩放、连字与字距的归一化因此与正文段落完全同口径——同一段文字在
+  /// 纯文本与 Markdown 两种模式下占的高度一致。
+  func renderPlainText(_ text: String) -> NSAttributedString {
+    guard !text.isEmpty else { return NSAttributedString() }
+    let context = bodyContext
+    let mutable = NSMutableAttributedString(string: text, attributes: [
+      .font: context.font,
+      .foregroundColor: context.foregroundColor,
+    ])
+    applyFixedLineHeight(
+      to: mutable,
+      lineHeight: scaledValue(appearance.text.lineHeight, textStyle: .body),
+      spacingAfter: scaledValue(appearance.text.paragraphSpacing, textStyle: .body)
+    )
+    return mutable
   }
 
   // MARK: - Block dispatch

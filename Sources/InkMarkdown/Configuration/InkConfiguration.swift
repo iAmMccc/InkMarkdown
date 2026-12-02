@@ -89,6 +89,22 @@ public struct InkConfiguration: Sendable {
   /// 主线程捕获的 trait 快照，供流式后台解析解析动态色；未设置时仅在主线程同步渲染路径自动补全。
   public var renderEnvironment: InkRenderEnvironment = .init()
 
+  /// 纯文本模式：跳过 Markdown 解析，整段按正文样式渲染。
+  ///
+  /// 给"要流式吐字、但不要 Markdown"的场景用。开启后 `*` `#` `-` 这些字符原样显示，
+  /// 不被当作标记吃掉；块路由不再分块，表格 / 代码块 / 公式一概不出现。
+  ///
+  /// 为什么做成开关而不是让调用方自己转义：要转义 ``*_#[]()!>-+` `` 和反斜杠本身，
+  /// 还要分行首 / 行中上下文（`-` 在行首是列表、行中不是），规则多且脆，
+  /// 模型吐什么字符都可能踩到。
+  ///
+  /// 只影响解析，不影响 ``InkStreamRenderer`` 的吐字节奏与增量 diff——那两者作用在
+  /// 渲染产物上，与产物怎么来的无关。
+  ///
+  /// > 注意：接收已解析 AST 的入口（`render(document:)` / `render(markups:)`）不受此
+  /// > 开关影响——源码在那之前就被解析掉了，拿不回原文。
+  public var isPlainText: Bool = false
+
   private var closureStorage: InkConfigurationClosureStorage
   private var linkTapHandlerSemanticIdentity: InkSemanticIdentity?
 
@@ -116,9 +132,11 @@ public struct InkConfiguration: Sendable {
     inlineSyntaxes: [InkInlineSyntax] = [],
     sourceFilter: ((String) -> String)? = nil,
     blockHandlers: [InkBlockHandler] = InkConfiguration.defaultBlockHandlers,
-    linkTapHandler: ((URL, UIView) -> Bool)? = nil
+    linkTapHandler: ((URL, UIView) -> Bool)? = nil,
+    isPlainText: Bool = false
   ) {
     self.appearance = appearance
+    self.isPlainText = isPlainText
     self.inlineSyntaxStorage = InkInlineSyntaxStorage(syntaxes: inlineSyntaxes)
     self.closureStorage = InkConfigurationClosureStorage(
       sourceFilter: sourceFilter,
@@ -189,6 +207,7 @@ public struct InkConfiguration: Sendable {
   public func isSemanticallyEqualTo(_ other: InkConfiguration) -> Bool {
     appearance == other.appearance &&
     renderEnvironment == other.renderEnvironment &&
+    isPlainText == other.isPlainText &&
     inlineSyntaxes.count == other.inlineSyntaxes.count &&
     zip(inlineSyntaxes, other.inlineSyntaxes).allSatisfy {
       Self.extensionsAreSemanticallyEqual($0, $1)

@@ -890,6 +890,20 @@ struct InkIncrementalMarkdownRenderer {
   mutating func append(_ chunk: String, configuration: InkConfiguration) -> Result {
     source += chunk
 
+    // 纯文本模式：没有跨块语义，任何前缀都是稳定的，故逐 chunk 追加即可——
+    // 不必每次重渲整段（长文本下会退化成 O(n²)），也不能按 Markdown 块边界切
+    // （那会把内容里的空行当块分隔吃掉）。
+    if configuration.isPlainText {
+      let oldLength = stableContent.length
+      stableContent.append(InkAttributedRenderer.render(chunk, configuration: configuration))
+      stableCharacterCount = source.count
+      // 返回拷贝：stableContent 下个 chunk 还要继续追加，交出去会被外部与我们同时持有
+      return Result(
+        content: NSAttributedString(attributedString: stableContent),
+        refreshLocation: oldLength
+      )
+    }
+
     let oldStableLength = stableContent.length
     let boundary = Self.stableBoundary(in: source, from: stableCharacterCount)
     if boundary > stableCharacterCount {

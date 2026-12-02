@@ -25,6 +25,22 @@ public enum InkBlockRenderer {
     _ source: InkPreparedMarkdownSource,
     configuration: InkConfiguration
   ) -> [InkRenderableBlock] {
+    // 纯文本模式不分块：块路由的全部职责就是按 Markdown 语义截获节点，
+    // 而这个模式的定义正是不认那些语义（见 InkConfiguration.isPlainText）
+    if configuration.isPlainText {
+      let attributed = InkAttributedRenderer.render(
+        preparedSource: source,
+        configuration: configuration
+      )
+      guard attributed.length > 0 else { return [] }
+      return [InkAttributedTextBlock(
+        attributedText: attributed,
+        insets: configuration.appearance.text.blockInsets,
+        linkTapHandler: configuration.linkTapHandler,
+        linkTapSemanticIdentity: configuration.linkTapSemanticIdentityForBlockReuse
+      )]
+    }
+
     let document = InkParser.parse(source.value)
     var blocks: [InkRenderableBlock] = []
     var pendingMarkup: [Markup] = []
