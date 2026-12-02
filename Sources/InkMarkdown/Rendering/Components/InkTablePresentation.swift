@@ -241,7 +241,12 @@ struct InkTablePresentation {
     let widthMode: InkTableRenderHelper.ColumnWidthMode
     switch layoutMode {
     case .wrap:
-      widthMode = .ratio(InkTableRenderHelper.widthsToRatios(columnWidths))
+      // 带上容器宽与配置，比例里才能算进列宽下限（见 widthsToRatios）
+      widthMode = .ratio(InkTableRenderHelper.widthsToRatios(
+        columnWidths,
+        containerWidth: contentWidth > 0 ? contentWidth : nil,
+        config: config
+      ))
     case .scroll:
       widthMode = .fixed(columnWidths)
     }

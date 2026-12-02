@@ -352,13 +352,97 @@ import Markdown
     return widths
   }
 
-  /// 将内容宽度转化为比例
-  static func widthsToRatios(_ widths: [CGFloat]) -> [CGFloat] {
-    let total = widths.reduce(0, +)
-    guard total > 0 else {
+  /// 列宽下限：padding 加上 `minimumContentCharacters` 个字的宽度。
+  ///
+  /// 按字号推而非写死点数：字号变大时下限要跟着变，否则大字号下仍会一字一行。
+  static func minimumColumnWidth(config: InkAppearance.Table) -> CGFloat {
+    config.horizontalPadding * 2
+      + config.bodyFontSize * config.minimumContentCharacters
+  }
+
+  /// 将内容宽度转化为比例。
+  ///
+  /// 给了 `containerWidth` 与 `config` 时带上列宽下限：按原比例分配会把窄列挤到装不下
+  /// 一个字（两字列只剩几 pt 文字区，表现为一字一行）。下限是绝对尺寸，故必须知道
+  /// 容器宽度才能折算成比例。
+  ///
+  /// 分配用水位填充：按原比例试分，低于下限的按下限定案、退出分配池，富余的在其余列间
+  /// 继续按原比例分，反复到收敛。这样窄列保住可读宽度，压缩落在本就宽的列上。
+  ///
+  /// ## 装得下时富余全给末列
+  ///
+  /// 内容总宽小于容器时（两三列的小表很常见），富余**不按比例摊**：那样会把本来只差
+  /// 几十 pt 的两列拉开成一倍差，前面那列空出大片。各列按自己的内容宽定案、富余整块
+  /// 给末列，前面的列就都是"刚好够用"的宽度；末列通常是最长的描述性字段，多给它不浪费。
+  ///
+  /// 下限必须**算进比例本身**，不能靠额外加一条 required 的 `>=` 约束：各行独立布局，
+  /// 只有"列宽完全由同一组比例唯一确定"才能保证表头与数据行对齐。加约束那条路在末列
+  /// 剩余不足时会与其余列的比例冲突，Auto Layout 断哪条随单元格内容而异，各行就对不齐。
+  static func widthsToRatios(
+    _ widths: [CGFloat],
+    containerWidth: CGFloat? = nil,
+    config: InkAppearance.Table? = nil
+  ) -> [CGFloat] {
+    func equalRatios() -> [CGFloat] {
       let equal = 1.0 / CGFloat(max(widths.count, 1))
       return Array(repeating: equal, count: widths.count)
     }
-    return widths.map { $0 / total }
+
+    let total = widths.reduce(0, +)
+    guard total > 0 else { return equalRatios() }
+    guard let containerWidth, containerWidth > 0, let config else {
+      return widths.map { $0 / total }
+    }
+
+    let minWidth = minimumColumnWidth(config: config)
+    // 列太多，连下限都排不下：等分。各列一样窄，总比个别列归零可读
+    guard minWidth * CGFloat(widths.count) <= containerWidth else {
+      return equalRatios()
+    }
+
+    // 装得下：各列按内容宽（不低于下限）定案，富余整块给末列。
+    //
+    // 判据必须是"每一列都没被 columnMaxWidthRatio 压过"。传进来的 widths 已被
+    // measureColumnContentWidths 压到容器的 columnMaxWidthRatio，只看它们的和会误判：
+    // 400 + 50 的真实需求被压成 179 + 50 = 229，看着装得下，于是富余全给了只要 50 的
+    // 末列、而要 400 的首列仍在折行。有列被压过就说明空间本来不够，该走下面的水位填充
+    let maxColumnWidth = containerWidth * config.columnMaxWidthRatio
+    let anyClamped = widths.contains { $0 >= maxColumnWidth - 0.5 }
+    if total <= containerWidth, !anyClamped {
+      var allowance = widths.map { max($0, minWidth) }
+      let used = allowance.reduce(0, +)
+      if used < containerWidth, let last = allowance.indices.last {
+        allowance[last] += containerWidth - used
+      }
+      return allowance.map { $0 / containerWidth }
+    }
+
+    var allowance = [CGFloat](repeating: 0, count: widths.count)
+    var pending = Array(widths.indices)
+    var budget = containerWidth
+
+    // 每轮至少定下一列，故最多 widths.count 轮
+    while !pending.isEmpty {
+      let pendingTotal = pending.reduce(0) { $0 + widths[$1] }
+      guard pendingTotal > 0 else {
+        let share = budget / CGFloat(pending.count)
+        for index in pending { allowance[index] = share }
+        break
+      }
+      let below = pending.filter { budget * (widths[$0] / pendingTotal) < minWidth }
+      guard !below.isEmpty else {
+        for index in pending {
+          allowance[index] = budget * (widths[index] / pendingTotal)
+        }
+        break
+      }
+      for index in below {
+        allowance[index] = minWidth
+        budget -= minWidth
+      }
+      pending.removeAll { below.contains($0) }
+    }
+
+    return allowance.map { $0 / containerWidth }
   }
 }

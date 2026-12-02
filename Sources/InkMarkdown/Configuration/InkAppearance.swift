@@ -307,6 +307,12 @@ public extension InkAppearance {
     public var separatorThickness: CGFloat = 0.5
     /// 单列最大宽度占屏幕宽度比例。
     public var columnMaxWidthRatio: CGFloat = 0.5
+    /// 列宽下限对应的字数：一列至少要排得下这么多个字（按 ``bodyFontSize`` 折算）。
+    ///
+    /// 内容总宽超出容器时按比例分配，窄列会被挤到装不下一个字（一字一行）。
+    /// 下限按字数而非点数表达，字号变大时自动跟着放宽。
+    /// 取 2：中文两字列（`类型`、`状态`）是表格里最常见的窄列。
+    public var minimumContentCharacters: CGFloat = 2
     /// 是否支持长按复制。
     public var enableLongPressCopy: Bool = false
     private var copyFeedbackStorage = InkCopyFeedbackStorage()
