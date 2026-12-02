@@ -94,7 +94,29 @@ public final class InkStreamRenderer: @unchecked Sendable {
 
   /// 每帧显示的字符数。60fps 下：1=60字/秒，2=120字/秒，3=180字/秒。
   /// 非正值按每帧 1 个字符推进；大于剩余长度时仅显示剩余内容。
+  ///
+  /// 仅在 ``charactersPerSecond`` 为 nil 时生效。
   public var charactersPerFrame: Int = 2
+
+  /// 每秒显示的字符数。设为非 nil 即改按时间基推进，速度与实际帧率解耦，
+  /// 也能降到每帧 1 字以下（``charactersPerFrame`` 做不到，见 ``InkStreamPacer``）。
+  ///
+  /// nil（默认）保持原有的整数步进，既有调用方的节奏不变。
+  public var charactersPerSecond: CGFloat? {
+    didSet {
+      guard let charactersPerSecond else {
+        pacer = nil
+        return
+      }
+      if var existing = pacer {
+        // 只改速度、保留余额：流中途调速不该把累积的小数丢掉
+        existing.charactersPerSecond = charactersPerSecond
+        pacer = existing
+      } else {
+        pacer = InkStreamPacer(charactersPerSecond: charactersPerSecond)
+      }
+    }
+  }
 
   /// 每帧显示内容变化时回调（用于通知外部更新 cell 高度）。
   public var onDisplayUpdate: (() -> Void)?
@@ -140,6 +162,9 @@ public final class InkStreamRenderer: @unchecked Sendable {
 
   /// 驱动逐字显示的 displayLink
   private var displayLink: CADisplayLink?
+
+  /// 时间基节奏器。`charactersPerSecond` 为 nil 时也为 nil，此时走整数步进。
+  private var pacer: InkStreamPacer?
 
   /// 每帧推进的字符数（自适应）
 
@@ -372,6 +397,7 @@ public final class InkStreamRenderer: @unchecked Sendable {
   @MainActor
   public func reset(to source: String = "") {
     stopDisplayLink()
+    pacer?.reset()
     let canonicalSource = sourceLimit.canonicalSource(source)
     buffer = canonicalSource
     displayIndex = 0
@@ -599,16 +625,18 @@ public final class InkStreamRenderer: @unchecked Sendable {
   ///
   /// 直接进入帧体、不切换 `isDisplayPaused`。测试若先置 `true` 再改回 `false`，
   /// setter 会排队 `_flushDisplay`，把受控逐帧断言打乱。
+  /// - Parameter frameDuration: 本帧时长（秒）。只在用 ``charactersPerSecond``
+  ///   时有意义；省略则按 60fps 估算。
   @_spi(Performance)
   @MainActor
-  public func driveDisplayFrameForTesting() {
-    onDisplayFrame(ignorePause: true)
+  public func driveDisplayFrameForTesting(frameDuration: CFTimeInterval? = nil) {
+    onDisplayFrame(ignorePause: true, frameDuration: frameDuration)
   }
 
   @MainActor
   private func startDisplayLink() {
     guard displayLink == nil else { return }
-    let link = CADisplayLink(target: DisplayLinkTarget(renderer: self), selector: #selector(DisplayLinkTarget.onFrame))
+    let link = CADisplayLink(target: DisplayLinkTarget(renderer: self), selector: #selector(DisplayLinkTarget.onFrame(_:)))
     link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
     link.add(to: .main, forMode: .common)
     displayLink = link
@@ -620,9 +648,24 @@ public final class InkStreamRenderer: @unchecked Sendable {
     displayLink = nil
   }
 
-  /// CADisplayLink 每帧回调
+  /// 推进节奏器并返回本帧字符数。
+  ///
+  /// 取不到真实帧长时按 60fps 估算：displayLink 的
+  /// `preferredFrameRateRange` 上限就是 60，估高了会让吐字偏快，不会卡死。
   @MainActor
-  fileprivate func onDisplayFrame(ignorePause: Bool = false) {
+  private func advancePacer(frameDuration: CFTimeInterval?) -> Int {
+    guard var current = pacer else { return 0 }
+    let step = current.advance(deltaTime: frameDuration ?? (1.0 / 60.0))
+    pacer = current
+    return step
+  }
+
+  /// CADisplayLink 每帧回调。
+  ///
+  /// - Parameter frameDuration: 本帧时长（秒）。时间基节奏（``charactersPerSecond``）
+  ///   据此换算推进量；nil 表示取不到真实帧长，回退按 60fps 估算。
+  @MainActor
+  fileprivate func onDisplayFrame(ignorePause: Bool = false, frameDuration: CFTimeInterval? = nil) {
     guard ignorePause || !isDisplayPaused else { return }
 
     let snapshot = consumePreloadSnapshot()
@@ -682,7 +725,16 @@ public final class InkStreamRenderer: @unchecked Sendable {
 
     // Clamp the delta before adding it to the cursor. Public speed values may be
     // Int.max, zero or negative; none may overflow or move the cursor backwards.
-    let chunkSize = min(max(1, charactersPerFrame), totalLength - displayIndex)
+    let remaining = totalLength - displayIndex
+    let chunkSize: Int
+    if pacer != nil {
+      // 时间基：余额不足一个字符的帧推进 0，直接等下一帧
+      let step = advancePacer(frameDuration: frameDuration)
+      guard step > 0 else { return }
+      chunkSize = min(step, remaining)
+    } else {
+      chunkSize = min(max(1, charactersPerFrame), remaining)
+    }
     let newDisplayIndex = displayIndex + chunkSize
 
     guard let tv = textView else {
@@ -1187,7 +1239,11 @@ private final class DisplayLinkTarget {
     self.renderer = renderer
   }
 
-  @objc func onFrame() {
-    renderer?.onDisplayFrame()
+  /// `CADisplayLink` 以 link 自身为参数回调。
+  ///
+  /// 取 `targetTimestamp - timestamp` 而非假设 1/60：帧率在
+  /// `preferredFrameRateRange` 内浮动，按真实帧长算才能让吐字速度稳定。
+  @objc func onFrame(_ link: CADisplayLink) {
+    renderer?.onDisplayFrame(frameDuration: link.targetTimestamp - link.timestamp)
   }
 }
