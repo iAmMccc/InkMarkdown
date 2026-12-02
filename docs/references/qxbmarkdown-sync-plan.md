@@ -49,6 +49,11 @@
 ## P3 — 低价值 / 按需
 
 - **P3-17** Heading per-level 模型（字重 / h6 / spacingBefore）——API 破坏 + 间距模型冲突，慎。
+  - 评估结论：拆三部分，两部分已落地，per-level 模型经决定**不做**。
+    - **字重**（已落地）：此前硬编码 `.bold`，现由 `Heading.h1FontWeight` / `fontWeight` 配置。中文 Bold 与 Semibold 的观感差别比西文明显，整屏长文里标题用 Bold 偏重，宿主需要能换 `.semibold`。非破坏性新增，默认值不变。
+    - **h6**（已落地，仅文档）：`fontSize/lineHeight/spacingAfter(forLevel:)` 的 `level == 1 ? ... : ...` 本就覆盖 H6，并非缺口；只是注释一直写作"H2~H5"，易被读成 H6 无样式，已订正为 H2~H6。
+    - **per-level 模型**（不做）：QXB 的 per-level 默认值与 Ink 现值完全一致（19/30/16 与 17/28/8），收益不是视觉差异而是表达力——让宿主把 h2 与 h3 配成不同样式。而最常见的需求（只放大 H1）Ink 的 `h1XXX` + `XXX` 成对结构已覆盖。为这点表达力破坏公开 API、让下游改配置代码不划算。
+    - **spacingBefore**（不做）：见"明确不迁"——与 Ink 的间距模型冲突，去重代价高。
 - **P3-18** CodeBlock `spacingToText` 4→8、blockquote padding 对齐；`streamingBufferProjector`、`teardown()` 生命周期。
   - 评估结论：**四项均不迁**，理由逐项如下。
     - `spacingToText` 4→8：是设计口径而非缺陷，且本就是公开可配置项，宿主一行即可改。动默认值会改变所有现有宿主的视觉。
