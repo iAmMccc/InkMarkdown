@@ -1,14 +1,7 @@
 [
-  {
-    "url": "https://github.com/onevcat/Kingfisher.git",
-    "version": "8.12.0"
-  },
-  {
-    "url": "https://github.com/swiftlang/swift-markdown.git",
-    "version": "07ebc9c071b22a5d021031b798c3a84b76281213"
-  },
-  {
-    "url": "https://github.com/swiftlang/swift-cmark.git",
-    "version": "0101bf2c6ff6a218f93150f340fe5ccf76d9f3aa"
-  }
+  { "url": "https://github.com/onevcat/Kingfisher.git", "version": "8.14.0" },
+  { "url": "https://github.com/kostub/iosMath.git", "version": "2.3.1" },
+  { "url": "https://github.com/iAmMccc/SmartCodable.git", "version": "7.0.0-beta.1" },
+  { "url": "https://github.com/swiftlang/swift-markdown.git" },
+  { "url": "https://github.com/swiftlang/swift-cmark.git" }
 ]

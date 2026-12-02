@@ -7,14 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		42F3D69630BD838D00AF7162 /* iosMath in Frameworks */ = {isa = PBXBuildFile; productRef = 42F3D69530BD838D00AF7162 /* iosMath */; };
+		42F3D69930BD839A00AF7162 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 42F3D69830BD839A00AF7162 /* Kingfisher */; };
+		42F3D69C30BD83A700AF7162 /* SmartCodable in Frameworks */ = {isa = PBXBuildFile; productRef = 42F3D69B30BD83A700AF7162 /* SmartCodable */; };
+		42F3D69F30BD83C500AF7162 /* cmark-gfm in Frameworks */ = {isa = PBXBuildFile; productRef = 42F3D69E30BD83C500AF7162 /* cmark-gfm */; };
+		42F3D6A230BD83D300AF7162 /* Markdown in Frameworks */ = {isa = PBXBuildFile; productRef = 42F3D6A130BD83D300AF7162 /* Markdown */; };
 		F01200000000000000000001 /* InkMarkdownKingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000002 /* InkMarkdownKingfisher */; };
-		A7D10000000000000000000D /* InkMarkdown in Frameworks */ = {isa = PBXBuildFile; productRef = B80102C1FE644144E059F7B0 /* InkMarkdown */; };
-		A7D100000000000000000007 /* InkMarkdownMermaid in Frameworks */ = {isa = PBXBuildFile; productRef = E5F60718293A4B5C6D7E8F90 /* InkMarkdownMermaid */; };
-		138FC356DC189F0649256A42 /* SmartCodable in Frameworks */ = {isa = PBXBuildFile; productRef = 50432D2B957FD0F6D01F4059 /* SmartCodable */; };
-		7FE2795B44A24588AE06FC5F /* InkMarkdownSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EE1912A30A14D67A9100889 /* InkMarkdownSwiftUI */; };
-		9E2F7F4D9285150605A329D4 /* InkMarkdown in Frameworks */ = {isa = PBXBuildFile; productRef = B80102C1FE644144E059F7B0 /* InkMarkdown */; };
-		A1B2C3D4E5F60718293A4B5C /* InkMarkdownLaTeX in Frameworks */ = {isa = PBXBuildFile; productRef = D4E5F60718293A4B5C6D7E8F /* InkMarkdownLaTeX */; };
-		B2C3D4E5F60718293A4B5C6D /* InkMarkdownMermaid in Frameworks */ = {isa = PBXBuildFile; productRef = E5F60718293A4B5C6D7E8F90 /* InkMarkdownMermaid */; };
+		F01200000000000000000011 /* InkMarkdown in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000003 /* InkMarkdown */; };
+		F01200000000000000000012 /* InkMarkdownSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000004 /* InkMarkdownSwiftUI */; };
+		F01200000000000000000013 /* InkMarkdownLaTeX in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000005 /* InkMarkdownLaTeX */; };
+		F01200000000000000000014 /* InkMarkdownMermaid in Frameworks */ = {isa = PBXBuildFile; productRef = F01200000000000000000006 /* InkMarkdownMermaid */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -28,8 +30,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		A7D100000000000000000001 /* ExampleAppMermaidIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ExampleAppMermaidIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9958A88E2FBC445600BAE387 /* ExampleApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ExampleApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A7D100000000000000000001 /* ExampleAppMermaidIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ExampleAppMermaidIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -43,11 +45,6 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A7D100000000000000000002 /* ExampleAppMermaidIntegrationTests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = ExampleAppMermaidIntegrationTests;
-			sourceTree = "<group>";
-		};
 		9958A8902FBC445600BAE387 /* ExampleApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -56,28 +53,35 @@
 			path = ExampleApp;
 			sourceTree = "<group>";
 		};
+		A7D100000000000000000002 /* ExampleAppMermaidIntegrationTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ExampleAppMermaidIntegrationTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		A7D100000000000000000005 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				A7D10000000000000000000D /* InkMarkdown in Frameworks */,
-				A7D100000000000000000007 /* InkMarkdownMermaid in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		9958A88B2FBC445600BAE387 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				9E2F7F4D9285150605A329D4 /* InkMarkdown in Frameworks */,
+				42F3D69930BD839A00AF7162 /* Kingfisher in Frameworks */,
+				42F3D69C30BD83A700AF7162 /* SmartCodable in Frameworks */,
+				42F3D69630BD838D00AF7162 /* iosMath in Frameworks */,
+				42F3D6A230BD83D300AF7162 /* Markdown in Frameworks */,
 				F01200000000000000000001 /* InkMarkdownKingfisher in Frameworks */,
-				7FE2795B44A24588AE06FC5F /* InkMarkdownSwiftUI in Frameworks */,
-				A1B2C3D4E5F60718293A4B5C /* InkMarkdownLaTeX in Frameworks */,
-				B2C3D4E5F60718293A4B5C6D /* InkMarkdownMermaid in Frameworks */,
-				138FC356DC189F0649256A42 /* SmartCodable in Frameworks */,
+				F01200000000000000000011 /* InkMarkdown in Frameworks */,
+				F01200000000000000000012 /* InkMarkdownSwiftUI in Frameworks */,
+				F01200000000000000000013 /* InkMarkdownLaTeX in Frameworks */,
+				F01200000000000000000014 /* InkMarkdownMermaid in Frameworks */,
+				42F3D69F30BD83C500AF7162 /* cmark-gfm in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7D100000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -105,6 +109,38 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		9958A88D2FBC445600BAE387 /* ExampleApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9958A8A12FBC445800BAE387 /* Build configuration list for PBXNativeTarget "ExampleApp" */;
+			buildPhases = (
+				9958A88A2FBC445600BAE387 /* Sources */,
+				9958A88B2FBC445600BAE387 /* Frameworks */,
+				9958A88C2FBC445600BAE387 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				9958A8902FBC445600BAE387 /* ExampleApp */,
+			);
+			name = ExampleApp;
+			packageProductDependencies = (
+				F01200000000000000000002 /* InkMarkdownKingfisher */,
+				F01200000000000000000003 /* InkMarkdown */,
+				F01200000000000000000004 /* InkMarkdownSwiftUI */,
+				F01200000000000000000005 /* InkMarkdownLaTeX */,
+				F01200000000000000000006 /* InkMarkdownMermaid */,
+				42F3D69530BD838D00AF7162 /* iosMath */,
+				42F3D69830BD839A00AF7162 /* Kingfisher */,
+				42F3D69B30BD83A700AF7162 /* SmartCodable */,
+				42F3D69E30BD83C500AF7162 /* cmark-gfm */,
+				42F3D6A130BD83D300AF7162 /* Markdown */,
+			);
+			productName = ExampleApp;
+			productReference = 9958A88E2FBC445600BAE387 /* ExampleApp.app */;
+			productType = "com.apple.product-type.application";
+		};
 		A7D100000000000000000003 /* ExampleAppMermaidIntegrationTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A7D10000000000000000000C /* Build configuration list for PBXNativeTarget "ExampleAppMermaidIntegrationTests" */;
@@ -123,40 +159,10 @@
 			);
 			name = ExampleAppMermaidIntegrationTests;
 			packageProductDependencies = (
-				B80102C1FE644144E059F7B0 /* InkMarkdown */,
-				E5F60718293A4B5C6D7E8F90 /* InkMarkdownMermaid */,
 			);
 			productName = ExampleAppMermaidIntegrationTests;
 			productReference = A7D100000000000000000001 /* ExampleAppMermaidIntegrationTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
-		};
-		9958A88D2FBC445600BAE387 /* ExampleApp */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 9958A8A12FBC445800BAE387 /* Build configuration list for PBXNativeTarget "ExampleApp" */;
-			buildPhases = (
-				9958A88A2FBC445600BAE387 /* Sources */,
-				9958A88B2FBC445600BAE387 /* Frameworks */,
-				9958A88C2FBC445600BAE387 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				9958A8902FBC445600BAE387 /* ExampleApp */,
-			);
-			name = ExampleApp;
-			packageProductDependencies = (
-				B80102C1FE644144E059F7B0 /* InkMarkdown */,
-				5EE1912A30A14D67A9100889 /* InkMarkdownSwiftUI */,
-				F01200000000000000000002 /* InkMarkdownKingfisher */,
-				D4E5F60718293A4B5C6D7E8F /* InkMarkdownLaTeX */,
-				E5F60718293A4B5C6D7E8F90 /* InkMarkdownMermaid */,
-				50432D2B957FD0F6D01F4059 /* SmartCodable */,
-			);
-			productName = ExampleApp;
-			productReference = 9958A88E2FBC445600BAE387 /* ExampleApp.app */;
-			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
@@ -168,12 +174,12 @@
 				LastSwiftUpdateCheck = 2600;
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
+					9958A88D2FBC445600BAE387 = {
+						CreatedOnToolsVersion = 26.0.1;
+					};
 					A7D100000000000000000003 = {
 						CreatedOnToolsVersion = 26.0.1;
 						TestTargetID = 9958A88D2FBC445600BAE387;
-					};
-					9958A88D2FBC445600BAE387 = {
-						CreatedOnToolsVersion = 26.0.1;
 					};
 				};
 			};
@@ -187,8 +193,12 @@
 			mainGroup = 9958A8852FBC445600BAE387;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				F3AE376F2769F086B656D004 /* XCLocalSwiftPackageReference ".." */,
-				9BE79DE4459FA85D88CD2023 /* XCRemoteSwiftPackageReference "SmartCodable" */,
+				F01200000000000000000010 /* XCLocalSwiftPackageReference ".." */,
+				42F3D69430BD838D00AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/iosMath" */,
+				42F3D69730BD839A00AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/Kingfisher" */,
+				42F3D69A30BD83A700AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/SmartCodable" */,
+				42F3D69D30BD83C500AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/swift-cmark" */,
+				42F3D6A030BD83D300AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/swift-markdown" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9958A88F2FBC445600BAE387 /* Products */;
@@ -202,14 +212,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		A7D100000000000000000006 /* Resources */ = {
+		9958A88C2FBC445600BAE387 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		9958A88C2FBC445600BAE387 /* Resources */ = {
+		A7D100000000000000000006 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -219,14 +229,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		A7D100000000000000000004 /* Sources */ = {
+		9958A88A2FBC445600BAE387 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		9958A88A2FBC445600BAE387 /* Sources */ = {
+		A7D100000000000000000004 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -244,54 +254,6 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		A7D10000000000000000000A /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 4N9BH2C28C;
-				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = Mccc.ExampleAppMermaidIntegrationTests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ExampleApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ExampleApp";
-				TEST_TARGET_NAME = ExampleApp;
-			};
-			name = Debug;
-		};
-		A7D10000000000000000000B /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 4N9BH2C28C;
-				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = Mccc.ExampleAppMermaidIntegrationTests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ExampleApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ExampleApp";
-				TEST_TARGET_NAME = ExampleApp;
-			};
-			name = Release;
-		};
 		9958A8A22FBC445800BAE387 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -299,7 +261,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 4N9BH2C28C;
+				DEVELOPMENT_TEAM = RA2G5HURUT;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ExampleApp/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -332,7 +294,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 4N9BH2C28C;
+				DEVELOPMENT_TEAM = RA2G5HURUT;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ExampleApp/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -479,18 +441,57 @@
 			};
 			name = Release;
 		};
+		A7D10000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = RA2G5HURUT;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = Mccc.ExampleAppMermaidIntegrationTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ExampleApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ExampleApp";
+				TEST_TARGET_NAME = ExampleApp;
+			};
+			name = Debug;
+		};
+		A7D10000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = RA2G5HURUT;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = Mccc.ExampleAppMermaidIntegrationTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ExampleApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/ExampleApp";
+				TEST_TARGET_NAME = ExampleApp;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A7D10000000000000000000C /* Build configuration list for PBXNativeTarget "ExampleAppMermaidIntegrationTests" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				A7D10000000000000000000A /* Debug */,
-				A7D10000000000000000000B /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		9958A8892FBC445600BAE387 /* Build configuration list for PBXProject "ExampleApp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -509,51 +510,83 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A7D10000000000000000000C /* Build configuration list for PBXNativeTarget "ExampleAppMermaidIntegrationTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7D10000000000000000000A /* Debug */,
+				A7D10000000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		F3AE376F2769F086B656D004 /* XCLocalSwiftPackageReference ".." */ = {
+		42F3D69430BD838D00AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/iosMath" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Caches/iosMath;
+		};
+		42F3D69730BD839A00AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/Kingfisher" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Caches/Kingfisher;
+		};
+		42F3D69A30BD83A700AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/SmartCodable" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/Caches/SmartCodable;
+		};
+		42F3D69D30BD83C500AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/swift-cmark" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Packages/Caches/swift-cmark";
+		};
+		42F3D6A030BD83D300AF7162 /* XCLocalSwiftPackageReference "Packages/Caches/swift-markdown" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Packages/Caches/swift-markdown";
+		};
+		F01200000000000000000010 /* XCLocalSwiftPackageReference ".." */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ..;
 		};
 /* End XCLocalSwiftPackageReference section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		9BE79DE4459FA85D88CD2023 /* XCRemoteSwiftPackageReference "SmartCodable" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/iAmMccc/SmartCodable.git";
-			requirement = {
-				kind = exactVersion;
-				version = "7.0.0-beta.1";
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
 /* Begin XCSwiftPackageProductDependency section */
-		F01200000000000000000002 /* InkMarkdownKingfisher */ = {isa = XCSwiftPackageProductDependency; productName = InkMarkdownKingfisher; };
-		50432D2B957FD0F6D01F4059 /* SmartCodable */ = {
+		42F3D69530BD838D00AF7162 /* iosMath */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 9BE79DE4459FA85D88CD2023 /* XCRemoteSwiftPackageReference "SmartCodable" */;
+			productName = iosMath;
+		};
+		42F3D69830BD839A00AF7162 /* Kingfisher */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Kingfisher;
+		};
+		42F3D69B30BD83A700AF7162 /* SmartCodable */ = {
+			isa = XCSwiftPackageProductDependency;
 			productName = SmartCodable;
 		};
-		5EE1912A30A14D67A9100889 /* InkMarkdownSwiftUI */ = {
+		42F3D69E30BD83C500AF7162 /* cmark-gfm */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = F3AE376F2769F086B656D004 /* XCLocalSwiftPackageReference ".." */;
-			productName = InkMarkdownSwiftUI;
+			productName = "cmark-gfm";
 		};
-		B80102C1FE644144E059F7B0 /* InkMarkdown */ = {
+		42F3D6A130BD83D300AF7162 /* Markdown */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = F3AE376F2769F086B656D004 /* XCLocalSwiftPackageReference ".." */;
+			productName = Markdown;
+		};
+		F01200000000000000000002 /* InkMarkdownKingfisher */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = InkMarkdownKingfisher;
+		};
+		F01200000000000000000003 /* InkMarkdown */ = {
+			isa = XCSwiftPackageProductDependency;
 			productName = InkMarkdown;
 		};
-		D4E5F60718293A4B5C6D7E8F /* InkMarkdownLaTeX */ = {
+		F01200000000000000000004 /* InkMarkdownSwiftUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = F3AE376F2769F086B656D004 /* XCLocalSwiftPackageReference ".." */;
+			productName = InkMarkdownSwiftUI;
+		};
+		F01200000000000000000005 /* InkMarkdownLaTeX */ = {
+			isa = XCSwiftPackageProductDependency;
 			productName = InkMarkdownLaTeX;
 		};
-		E5F60718293A4B5C6D7E8F90 /* InkMarkdownMermaid */ = {
+		F01200000000000000000006 /* InkMarkdownMermaid */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = F3AE376F2769F086B656D004 /* XCLocalSwiftPackageReference ".." */;
 			productName = InkMarkdownMermaid;
 		};
 /* End XCSwiftPackageProductDependency section */
