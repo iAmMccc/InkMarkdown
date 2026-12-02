@@ -1036,10 +1036,35 @@ private struct InkRenderer {
 
   // MARK: - 段落度量后处理（唯一允许的后处理：统一段落样式 + 逐 run 派生 baselineOffset）
 
+  /// 按字体自身度量算基线偏移。
+  ///
+  /// 只服务围栏代码块：它整块用等宽字体、行高自成一档，不参与正文的 CJK 基线口径
+  /// （见 `InkBaselineMetrics`）。正文与其它块走 `applyFixedLineHeight` 里的那条路径。
   private func baselineOffset(for font: UIFont, in fixedLineHeight: CGFloat) -> CGFloat {
     let delta = fixedLineHeight - font.lineHeight
     guard delta > 0 else { return 0 }
     return delta / 2
+  }
+
+  /// 关掉连字与自动字距，让每个 glyph 的度量走单字符独立计算路径。
+  ///
+  /// Latin 引用对（`“”` 等）在 CJK 上下文里，仅一个符号出现时被当作孤立 punct 用 CJK
+  /// 字体的 glyph 渲染；两个配对符号同时出现时，TextKit 的 smart punct / ligature 路径
+  /// 可能切换 glyph 变体，导致 line fragment 的 ascent 变化、baseline 浮动 ±1pt。
+  /// 流式吐字时这对符号往往一帧内才配上对，表现为"上一行位置轻微漂移"。
+  ///
+  /// `kern` 只刷到没有显式 kern 的位置：列表 marker 的补位靠 kern 实现
+  /// （见 `InkListMarkerMetrics`），无条件刷 fullRange 会把它覆盖成 0。
+  private func normalizeGlyphMetrics(in mutable: NSMutableAttributedString, range: NSRange) {
+    mutable.addAttribute(.ligature, value: 0, range: range)
+
+    var unkerned: [NSRange] = []
+    mutable.enumerateAttribute(.kern, in: range, options: []) { value, subrange, _ in
+      if value == nil { unkerned.append(subrange) }
+    }
+    for subrange in unkerned {
+      mutable.addAttribute(.kern, value: 0, range: subrange)
+    }
   }
 
   private func lockedParagraphStyle(
@@ -1075,6 +1100,8 @@ private struct InkRenderer {
     extraParagraphConfig?(para)
     mutable.addAttribute(.paragraphStyle, value: para, range: fullRange)
 
+    normalizeGlyphMetrics(in: mutable, range: fullRange)
+
     // 仅派生：baselineOffset 是 run 自身 font 的纯函数，不改写 font/color 决定。
     mutable.enumerateAttribute(.font, in: fullRange, options: []) { value, range, _ in
       // 图片 attachment 由 renderImage 固定 baselineOffset=0，跳过文本居中偏移。
@@ -1088,7 +1115,9 @@ private struct InkRenderer {
       if skipForImageAttachment { return }
 
       let font = (value as? UIFont) ?? scaledFont(UIFont.systemFont(ofSize: appearance.text.fontSize), textStyle: .body)
-      let offset = baselineOffset(for: font, in: lineHeight)
+      // 偏移按 CJK 度量算，不用 run 字体（SF）自身的 lineHeight——SF 不含汉字，
+      // 用它的度量会把中文抬离居中位置（见 InkBaselineMetrics）
+      let offset = InkBaselineMetrics.offset(for: font, fixedLineHeight: lineHeight)
       mutable.addAttribute(.baselineOffset, value: offset, range: range)
     }
 

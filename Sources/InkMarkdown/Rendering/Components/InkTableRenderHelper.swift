@@ -160,7 +160,13 @@ import Markdown
     paragraphStyle.alignment = textAlignment
     paragraphStyle.lineBreakMode = .byCharWrapping
 
-    let baselineOffset = (scaledLineHeight - baseFont.lineHeight) / 2
+    // 按 CJK 度量算，不用 baseFont（SF）自身的 lineHeight：表格行高余量本就小
+    // （字号 14 / 行高 20 只剩 0.4pt），按 SF 算会抬 1.63pt，中文直接顶出行外。
+    // 与正文段落同一套口径，见 InkBaselineMetrics
+    let baselineOffset = InkBaselineMetrics.offset(
+      for: baseFont,
+      fixedLineHeight: scaledLineHeight
+    )
 
     let inlineAttr = InkAttributedRenderer.renderInline(
       preparedSource: cell.prepared,
