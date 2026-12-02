@@ -50,6 +50,11 @@
 
 - **P3-17** Heading per-level 模型（字重 / h6 / spacingBefore）——API 破坏 + 间距模型冲突，慎。
 - **P3-18** CodeBlock `spacingToText` 4→8、blockquote padding 对齐；`streamingBufferProjector`、`teardown()` 生命周期。
+  - 评估结论：**四项均不迁**，理由逐项如下。
+    - `spacingToText` 4→8：是设计口径而非缺陷，且本就是公开可配置项，宿主一行即可改。动默认值会改变所有现有宿主的视觉。
+    - blockquote `spacingAfter` 12→16 / `leftPadding` 12→15：Ink 的 12 已与自身 `paragraphSpacing = 12` 同口径，QXB 的 16 对应它自己的 `paragraphSpacing = 16`——两边各自自洽，单独搬一个数过来反而打破 Ink 的自洽。`paragraphSpacing` 本身已在"明确不迁"里列为 Ink 设计口径。`leftPadding` 是纯数值差异，无口径论据。
+    - `streamingBufferProjector`：Ink 已有 `sourceFilter`，作用位置与它完全相同——解析前对整段 buffer 做一次纯函数变换（见 `InkStreamRenderer.append` 的 filter 分支注释：filter 依赖完整源文本，故走全量解析 + 前缀 diff）。再加一个扩展点只会造成语义重叠，宿主不知该用哪个。
+    - `teardown()`：QXB 需要它，是因为它的 `CADisplayLink` 直接以 renderer 为 target、强持有形成引用环，丢弃引用不会触发 `deinit`，被丢弃的实例留下永久运行的帧回调。Ink 用弱引用代理 `DisplayLinkTarget`（`weak var renderer`）从根上避免了这个环：丢引用即 `deinit` → `invalidate()`。需要显式提前释放时已有 `unbindTextView()`。属"Ink 更优"而非欠账。
 
 ## 明确不迁（Ink 更优或属特有）
 
