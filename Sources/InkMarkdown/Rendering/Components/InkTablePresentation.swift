@@ -297,12 +297,10 @@ struct InkTablePresentation {
         textColor: config.bodyColor,
         fallbackText: cell.original
       )
-      let measuredWidth = attributed.boundingRect(
-        with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude),
-        options: .usesLineFragmentOrigin,
-        context: nil
-      ).width
-      let cellWidth = min(ceil(measuredWidth) + config.horizontalPadding * 2, maxColumnWidth)
+      // 与 measureColumnContentWidths 同一个测量口径，否则扩列判断与列宽会互相矛盾：
+      // 判断说够宽、测宽说不够（或反过来），表现为该扩列时不扩、或每行都触发全表重建
+      let measuredWidth = InkTableRenderHelper.measureContentWidth(attributed)
+      let cellWidth = min(measuredWidth + config.horizontalPadding * 2, maxColumnWidth)
       if cellWidth > cachedColumnWidths[colIndex] + 0.5 {
         return true
       }

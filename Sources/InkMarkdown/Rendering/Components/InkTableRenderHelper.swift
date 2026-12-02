@@ -29,6 +29,30 @@ import Markdown
     )
   }
 
+  /// 这段富文本在不折行时占的宽度。
+  ///
+  /// 自己搭 TextKit 而不用 `boundingRect(with:options:context:)`：后者走的是另一套
+  /// 内部排版配置，与单元格实际显示用的 ``InkTableCellTextView``（`lineFragmentPadding = 0`
+  /// 且 `usesFontLeading = false`）口径不同。"按 A 量、用 B 排"的结果是列宽差几 pt——
+  /// 宽了留白、窄了蹭字或多折一行。
+  ///
+  /// 每次新建三件套而非复用一份静态的：测量可能发生在后台解析队列上，共享
+  /// `NSTextStorage` 要加锁，而这里的开销只在列宽失效时付一次。
+  static func measureContentWidth(_ attributedText: NSAttributedString) -> CGFloat {
+    guard attributedText.length > 0 else { return 0 }
+    let storage = NSTextStorage(attributedString: attributedText)
+    let container = NSTextContainer(
+      size: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+    )
+    container.lineFragmentPadding = 0
+    let manager = NSLayoutManager()
+    manager.usesFontLeading = false
+    manager.addTextContainer(container)
+    storage.addLayoutManager(manager)
+    manager.ensureLayout(for: container)
+    return ceil(manager.usedRect(for: container).width)
+  }
+
   /// 返回表格内容区宽度。列宽上限、测量和实际 row 约束必须使用同一输入，
   /// 因此这里扣除表格两侧 inset，而不是回退到全局 screen 宽度。
   /// 宿主宽未知时返回 0，禁止用假宽度重建列布局。
@@ -328,7 +352,7 @@ import Markdown
         textColor: config.headerColor,
         fallbackText: headers[colIndex].original
       )
-      var headerWidth = ceil(headerAttr.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), options: .usesLineFragmentOrigin, context: nil).width)
+      var headerWidth = measureContentWidth(headerAttr)
       if sortableColumns.contains(colIndex) {
         headerWidth += InkTableSortArrow.reservedWidth + sortArrowGap
       }
@@ -344,7 +368,7 @@ import Markdown
           textColor: config.bodyColor,
           fallbackText: cell.original
         )
-        let cellWidth = ceil(cellAttr.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude), options: .usesLineFragmentOrigin, context: nil).width)
+        let cellWidth = measureContentWidth(cellAttr)
         widths[colIndex] = max(widths[colIndex], cellWidth)
       }
       widths[colIndex] = min(widths[colIndex] + config.horizontalPadding * 2, maxColumnWidth)
