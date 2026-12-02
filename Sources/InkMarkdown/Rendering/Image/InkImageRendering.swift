@@ -5,7 +5,22 @@ private struct InkImageCallbackStorage: @unchecked Sendable {
   var imageTap: ((ImageSource, UIImage?) -> Void)?
   var failure: ((ImageSource, Error) -> Void)?
   var loadFinished: ((ImageSource, UIImage?) -> Void)?
+  var destinationTransform: ((String) -> String)?
 }
+
+/// 图片地址改写规则。
+///
+/// ``InkImageRendering/baseURL`` 覆盖的是标准的 URL 相对解析，而宿主的拼法可能表达不了
+/// ——比如把路径塞进 query 参数（`{域名}/f/{会话ID}?path=outputs%2F...`），
+/// `URL(string:relativeTo:)` 做不到。
+///
+/// 所以另开一个纯函数口子：拼法是宿主的业务（会话 ID、域名、鉴权口径），本库不该知道。
+/// 改写只决定"请求哪个地址"，产物仍要走完整的 scheme 分类、相对地址解析与安全策略，
+/// 宿主改不出一条绕过检查的路径。
+///
+/// - Parameter destination: Markdown 里的原始地址（`Markdown.Image.source`）
+/// - Returns: 改写后的地址。不需要改写时原样返回
+public typealias InkImageDestinationTransform = (_ destination: String) -> String
 
 // MARK: - ImageSizing
 
@@ -180,6 +195,20 @@ public struct InkImageRendering: Sendable {
   /// - 带 scheme 的绝对地址不受本字段影响。
   public var baseURL: URL? = nil
 
+  private var destinationTransformSemanticIdentity: InkSemanticIdentity?
+
+  /// 图片地址改写规则，作 ``baseURL`` 的补充。见 ``InkImageDestinationTransform``。
+  ///
+  /// 直接赋值会保守地生成新语义身份。若 SwiftUI `body` 每次都重建行为等价的闭包，
+  /// 请使用 ``setDestinationTransform(_:semanticIdentity:)`` 声明稳定身份。
+  public var destinationTransform: InkImageDestinationTransform? {
+    get { callbackStorage.destinationTransform }
+    set {
+      callbackStorage.destinationTransform = newValue
+      destinationTransformSemanticIdentity = newValue == nil ? nil : .unique()
+    }
+  }
+
   /// 块级通道加载失败（含 Store rejected）时的备用展示；`nil` 时显示紧凑 alt 标签（约一行）。
   var failureFallback: InkImageFailureFallback?
 
@@ -195,6 +224,18 @@ public struct InkImageRendering: Sendable {
   ) {
     storedGeneratedLoader = loader
     generatedLoaderSemanticIdentity = loader == nil ? nil : semanticIdentity
+  }
+
+  /// 设置地址改写规则，并显式声明其语义身份。
+  ///
+  /// 只有改写逻辑与所有捕获状态均等价时，才能复用同一 `semanticIdentity`——
+  /// 改写结果参与加载与缓存身份，身份说等价而实际不等价会让图片停在旧地址上。
+  public mutating func setDestinationTransform(
+    _ transform: InkImageDestinationTransform?,
+    semanticIdentity: InkSemanticIdentity
+  ) {
+    callbackStorage.destinationTransform = transform
+    destinationTransformSemanticIdentity = transform == nil ? nil : semanticIdentity
   }
 
   /// 设置图片点击回调，并显式声明其交互语义身份。
@@ -262,6 +303,12 @@ extension InkImageRendering: Equatable {
       rhsIsPresent: rhs.onLoadFinished != nil,
       lhsIdentity: lhs.loadFinishedSemanticIdentity,
       rhsIdentity: rhs.loadFinishedSemanticIdentity
+    ) &&
+    InkSemanticComparator.opaqueValuesAreEquivalent(
+      lhsIsPresent: lhs.destinationTransform != nil,
+      rhsIsPresent: rhs.destinationTransform != nil,
+      lhsIdentity: lhs.destinationTransformSemanticIdentity,
+      rhsIdentity: rhs.destinationTransformSemanticIdentity
     ) &&
     lhs.sizing == rhs.sizing &&
     lhs.animatedImagePolicy == rhs.animatedImagePolicy &&

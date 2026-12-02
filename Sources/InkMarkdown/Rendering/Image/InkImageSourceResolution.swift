@@ -15,6 +15,11 @@ enum InkImageSourceResolution {
 
   /// 从 Markdown 图片 source 字符串解析为明确结果。
   static func resolve(from urlString: String, rendering: InkImageRendering) -> InkImageSourceResolution {
+    // 地址改写先于一切解析：它的输入就是 Markdown 里的原始地址。
+    // 改写结果仍要走下面完整的 scheme 分类、baseURL 解析与安全策略，
+    // 宿主改不出一条绕过检查的路径
+    let urlString = rendering.destinationTransform?(urlString) ?? urlString
+
     guard let raw = URL(string: urlString) else {
       return .rejected(.invalidURL(urlString))
     }
