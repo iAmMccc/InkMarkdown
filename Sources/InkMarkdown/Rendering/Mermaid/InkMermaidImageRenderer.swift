@@ -184,7 +184,7 @@ public final class InkMermaidImageRenderer: NSObject {
     let payload: [String: Any] = [
       "id": requestID,
       "source": request.source,
-      "theme": request.display.theme == .dark ? "dark" : "default"
+      "theme": request.display.theme.bridgeThemeName
     ]
     let data = try JSONSerialization.data(withJSONObject: payload, options: [])
     guard let json = String(data: data, encoding: .utf8) else {

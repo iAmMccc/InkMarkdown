@@ -16,6 +16,18 @@ public enum InkMermaidFence {
 public enum InkMermaidTheme: String, Hashable, Sendable {
   case light
   case dark
+
+  /// 传给 `mermaid.initialize({ theme: ... })` 的主题名。
+  ///
+  /// 本枚举的 `rawValue` 是库对外的配色语义（也是生成图缓存的 `styleIdentity`），
+  /// 与 mermaid 自己的主题名不是一套词：mermaid 的浅色主题叫 `default`，没有 `light`。
+  /// 两者必须显式映射，离屏截图与全屏查看器都走这里，图才会是同一个样子。
+  var bridgeThemeName: String {
+    switch self {
+    case .light: return "default"
+    case .dark: return "dark"
+    }
+  }
 }
 
 /// 影响 Mermaid 位图结果的显示上下文。

@@ -35,6 +35,7 @@
 - **P2-13 `InkTypewriterReveal` 逐字渐显** + `isRevealing` 事件 + resume 继续：**必须 opt-in、默认关**（`duration=0` 退化），标准库不默认吐字渐显。依赖 P1-6。
 - **P2-14 图片地址改写闭包** `destinationTransform`：作 `baseURL` 的可选补充，产物仍过安全策略 / 规范化。
 - **P2-15 Mermaid 矢量全屏查看器**：活 WKWebView 渲染 SVG（栅格放大会糊）。放进 `InkMarkdownMermaid` **addon 内部**，经 `InkImageBlock.tapAction=.callback` 触发；不内置、不加专用缓存。
+  - 落地偏差：控制器实际放在核心 `Sources/InkMarkdown/Rendering/Mermaid/`，与 `InkMermaidImageRenderer` 并列。注入源码必须复用内部的 `InkMermaidBridgeEncoding`（跨模块不可见），把它改成 public 只为给 addon 用不合算。`InkMermaidViewer.html` 仍在 addon `Resources/`，控制器经 `InkGeneratedAddonRuntime.resourceBundle(owner: "mermaid")` 取——未 `register()` 则不加载，与离屏渲染同一条资源路径。
 
 ## P2 — 独立大工作项（单独立项）
 

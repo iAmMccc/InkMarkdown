@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:">
+<!-- 与截图用的 InkMermaidBridge.html 不同：这里允许用户缩放（看大图），且内容可滚动 -->
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=10, user-scalable=yes">
+<style>
+  html,body{margin:0;padding:0;height:100%;background:transparent}
+  /* 整屏居中：视口撑满高度，SVG 在视口里水平 + 垂直居中（不在 Swift 侧算内容尺寸） */
+  #diagram{min-height:100%;box-sizing:border-box;padding:16px;display:flex;align-items:center;justify-content:center}
+  #diagram svg{max-width:100%;height:auto}
+</style>
+<script src="mermaid.min.js"></script>
+<script src="InkMermaidBridge.js"></script>
+</head><body><div id="diagram"></div></body></html>
