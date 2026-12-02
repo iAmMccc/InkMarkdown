@@ -1,0 +1,52 @@
+# QXBMarkdown → InkMarkdown 同步迁移方案
+
+> QXBMarkdown 是 InkMarkdown 的同源业务分叉。本文记录从 QXBMarkdown 回迁到 InkMarkdown 的
+> **通用**增强项（已排除 QXB 业务特有件：`InkHighlightMark` 高亮 Mark、A2UI）。按 P 系列逐项落地、
+> 逐项提交。两库注册制同源，迁移基本是加文件 / 加 handler / 适配接线，不动架构。
+
+## 全局前提
+
+- **Dynamic Type**：Ink 有 `scaledValue` / `scaledFont`，QXB 没有。从 QXB 搬来的数值 / 字体必须包一层缩放再用，不能直接搬。
+- **两条渲染路径**：富文本 `InkAttributedRenderer` 改一处，块路径经 `render(markups:)` 两路同步；但表格 `InkTableRenderHelper`、代码块 `InkCodeBlockView` 是独立 view，需单独核对。
+- **验证**：本会话无 iOS 构建工具，各项仅静态检查，Simulator 构建 / 测试由 owner 最终 review 时跑。
+
+## P0 — 通用正确性 / 健壮性 / 流式稳定，独立低风险
+
+- **P0-1 CJK 软换行吞空格**：搬 `InkTextScript`（纯函数 CJK 判定）；`InkAttributedRenderer.renderInlineChildren` 改挂起式软换行，两侧 CJK 才吞，补的空格继承前一 run 属性。来源 QXB `InkTextScript.swift` + `InkAttributedRenderer.swift:916-965`。（排版 + 行内双维共识）
+- **P0-2 列表 marker 流式稳定**：新增 `InkListMarkerMetrics` + `InkAppearance.List.reservedMarkerDigits=2`，缩进按预留位数算、与项数解耦。**保留 Ink 的 `context.font` 上下文继承**（勿照搬 QXB 的 systemFont 退化），仅有序列表取 monospacedDigit 变体。改 `InkAttributedRenderer.swift:397-417`。（排版 + 流式 + 配置三维共识）
+- **P0-3 富文本递归深度防护**：`maxInlineDepth=64` + 子树摊平降级，接到 Ink `InkRenderer` 递归入口。Ink 当前无界递归，病态嵌套（`**`×150、`>`×200）在流式小栈队列会崩。来源 QXB `InkAttributedRenderer.swift:219,887`。
+- **P0-4 表格排序（文件拷入）**：`InkTableSorting` + `InkTableSortArrow` 零依赖，原样拷入 Ink。
+
+## P1 — 高价值，需在 Ink 架构上适配 / 接线
+
+- **P1-5 表格排序接线**：Ink 无 `InkTableRowView`，在约束式表格上重写——箭头约束到表头 cell trailing、header 挂点击读实际 cell frame 命中、Reuse 判等纳入 sorting、流式未完置灰。牵动 `InkTableBlock`/`InkTableBlockView`/`InkTableRenderHelper`/`InkTablePresentation`/`InkStreamTableView`/`InkAppearance`。
+- **P1-6 `InkStreamPacer` 时间基节奏**：纯 struct。把 `onDisplayFrame` 的整数 `charactersPerFrame` 换成按字/秒累积（60/120Hz 一致），`DisplayLinkTarget.onFrame` 取真实帧时长。**保留 `charactersPerFrame` 作关闭回退，不破坏 API**。（分歧已调和：流式维度实证 Ink 无等价，`Continuity/Session` 是块提升、与节奏正交）
+- **P1-7 行内代码背景纵向对齐 + 多行切分**：`InkMarkdownLayoutManager` 读 `baselineOffset` + `splitByLines`。**排除** `<mark>` 高亮色带（业务）。与 P1-10 基线口径绑定。
+- **P1-8 深色默认色 `.separator`**：blockquote 竖线 + 分割线，替 Ink 硬编码静态 rgba（深色几乎不可见）。仅默认值改动。
+- **P1-9 `isPlainText` 纯文本模式**：跳过 Markdown 语义整段按正文渲染。纯增量开关，需进 `isSemanticallyEqualTo`。
+- **P1-10 PingFang 基线 + 整段统一 offset + ligature/kern 归一化**（需专门设计，非照搬）：价值最高但 Ink 是逐 run、QXB 是整段后处理，机制不同。要适配 Ink 的 per-run context 结构，**连带同改 `InkTableRenderHelper`**（表格中文会顶出行外），`InkCodeBlockView` 保持不动。单独推进，别和 P0 混做。
+
+## P2 — 通用但需适配 / 门控
+
+- **P2-11 表格最小列宽** `minimumContentCharacters` + 水位填充（防窄列塌缩到一字一行）。
+- **P2-12 表格精确 TextKit 测宽**（`lineFragmentPadding=0`，消除蹭字 / 多折行）。
+- **P2-13 `InkTypewriterReveal` 逐字渐显** + `isRevealing` 事件 + resume 继续：**必须 opt-in、默认关**（`duration=0` 退化），标准库不默认吐字渐显。依赖 P1-6。
+- **P2-14 图片地址改写闭包** `destinationTransform`：作 `baseURL` 的可选补充，产物仍过安全策略 / 规范化。
+- **P2-15 Mermaid 矢量全屏查看器**：活 WKWebView 渲染 SVG（栅格放大会糊）。放进 `InkMarkdownMermaid` **addon 内部**，经 `InkImageBlock.tapAction=.callback` 触发；不内置、不加专用缓存。
+
+## P2 — 独立大工作项（单独立项）
+
+- **P2-16 表格流式扩列**：QXB 手动 frame 行 + `syncColumnWidths`（O 行数纯赋值）+ `InkRenderedCell` SSOT，替 Ink 的"扩列全表重建"。牵连多文件且与排序耦合，需剥离"排序（功能）"与"扩列（流式稳定）"。大改造，单独评估。
+
+## P3 — 低价值 / 按需
+
+- **P3-17** Heading per-level 模型（字重 / h6 / spacingBefore）——API 破坏 + 间距模型冲突，慎。
+- **P3-18** CodeBlock `spacingToText` 4→8、blockquote padding 对齐；`streamingBufferProjector`、`teardown()` 生命周期。
+
+## 明确不迁（Ink 更优或属特有）
+
+- 基础机制（解析 / 注册制 / `BlockHandler` 多节点消费 / 语义复用判等）、`InkIncrementalMarkdownRenderer` 增量解析——Ink 领先一代。
+- Ink 块层（`InkReusableBlock` / Dynamic Type / frame 测量 / a11y）、完整图片子系统、行内删除线 / 链接 scheme 校验 / 行内代码属性贯穿——Ink 更强。
+- Thought（反向无源）、LaTeX（Ink 独有）、整个 SwiftUI 层（Ink 独有）。
+- `InkLineClassifier.image`（QXB 死代码未接线）、Mermaid 专用缓存（与 Ink 统一后端重复）、Mermaid 内置集成（Ink addon 更优）。
+- `blockInsets` / `paragraphSpacing`（Ink 设计口径）、`InlineCode.textColor`（Ink nil-跟随更好）、标题完整 `spacingBefore` 去重（代价高）、Mark 高亮（业务）。
