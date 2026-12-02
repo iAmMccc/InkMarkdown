@@ -118,6 +118,30 @@ public final class InkStreamRenderer: @unchecked Sendable {
     }
   }
 
+  /// 逐字渐显时长（秒）：新字从出现起在这段时间内由半透明渐变为不透明。
+  ///
+  /// 0（默认）关闭——标准库不默认吐字渐显。开启参考值 0.14。
+  /// 渐显只改颜色 alpha，终态配色由渲染产物决定（见 ``InkTypewriterReveal``）。
+  public var revealDuration: CFTimeInterval = 0 {
+    didSet { reveal.duration = max(0, revealDuration) }
+  }
+
+  /// 是否仍在往外出字：还有待显示的字符，或有字符尚未走完渐显。
+  ///
+  /// 宿主据此显示"正在输入"一类的指示，故把渐显尾巴也算进来——字还在变色就还没定稿。
+  @MainActor
+  public var isRevealing: Bool {
+    preloadLock.lock()
+    let total = preloadContent.length
+    preloadLock.unlock()
+    return total > displayIndex || !reveal.isSettled
+  }
+
+  /// ``isRevealing`` 翻转时回调（true → 开始往外出字，false → 排空了）。
+  ///
+  /// 只在翻转时发，不是每帧都发。
+  public var onRevealingChange: ((_ isRevealing: Bool) -> Void)?
+
   /// 每帧显示内容变化时回调（用于通知外部更新 cell 高度）。
   public var onDisplayUpdate: (() -> Void)?
 
@@ -165,6 +189,12 @@ public final class InkStreamRenderer: @unchecked Sendable {
 
   /// 时间基节奏器。`charactersPerSecond` 为 nil 时也为 nil，此时走整数步进。
   private var pacer: InkStreamPacer?
+
+  /// 逐字渐显状态。`revealDuration` 为 0（默认）时整体是空操作。
+  private var reveal = InkTypewriterReveal(duration: 0)
+
+  /// 上一次通知出去的 ``isRevealing``，用来只在翻转时发。
+  private var lastNotifiedRevealing = false
 
   /// 每帧推进的字符数（自适应）
 
@@ -297,6 +327,8 @@ public final class InkStreamRenderer: @unchecked Sendable {
     let showLength = min(displayIndex, content.length)
     let displayed = content.attributedSubstring(from: NSRange(location: 0, length: showLength))
     tv.textStorage.setAttributedString(displayed)
+    // 整段按终态颜色写入，渐显跟踪随之作废
+    reveal.reset(revealedIndex: showLength)
     if showLength > 0 {
       bindImageAttachmentsIfNeeded()
     }
@@ -317,6 +349,9 @@ public final class InkStreamRenderer: @unchecked Sendable {
     displayIndex = preloadContent.length
     let shouldFinish = isFinished && finalParseCompleted
     preloadLock.unlock()
+
+    // 没有 textStorage 可渐显了，快进即定稿
+    reveal.reset(revealedIndex: displayIndex)
 
     if shouldFinish {
       completeFinishDisplay()
@@ -398,6 +433,7 @@ public final class InkStreamRenderer: @unchecked Sendable {
   public func reset(to source: String = "") {
     stopDisplayLink()
     pacer?.reset()
+    reveal.reset(revealedIndex: 0)
     let canonicalSource = sourceLimit.canonicalSource(source)
     buffer = canonicalSource
     displayIndex = 0
@@ -625,12 +661,17 @@ public final class InkStreamRenderer: @unchecked Sendable {
   ///
   /// 直接进入帧体、不切换 `isDisplayPaused`。测试若先置 `true` 再改回 `false`，
   /// setter 会排队 `_flushDisplay`，把受控逐帧断言打乱。
-  /// - Parameter frameDuration: 本帧时长（秒）。只在用 ``charactersPerSecond``
-  ///   时有意义；省略则按 60fps 估算。
+  /// - Parameters:
+  ///   - frameDuration: 本帧时长（秒）。只在用 ``charactersPerSecond`` 时有意义；
+  ///     省略则按 60fps 估算。
+  ///   - frameTime: 本帧时刻。只在用 ``revealDuration`` 时有意义；省略则取当前时刻。
   @_spi(Performance)
   @MainActor
-  public func driveDisplayFrameForTesting(frameDuration: CFTimeInterval? = nil) {
-    onDisplayFrame(ignorePause: true, frameDuration: frameDuration)
+  public func driveDisplayFrameForTesting(
+    frameDuration: CFTimeInterval? = nil,
+    frameTime: CFTimeInterval? = nil
+  ) {
+    onDisplayFrame(ignorePause: true, frameDuration: frameDuration, frameTime: frameTime)
   }
 
   @MainActor
@@ -648,6 +689,29 @@ public final class InkStreamRenderer: @unchecked Sendable {
     displayLink = nil
   }
 
+  /// 把已显示位置同步给渐显并刷新尾部颜色。`revealDuration` 为 0 时整体是空操作。
+  @MainActor
+  private func applyRevealIfNeeded(at time: CFTimeInterval, source: NSAttributedString) {
+    guard revealDuration > 0, let tv = textView else { return }
+    reveal.sync(revealedIndex: displayIndex, at: time)
+    reveal.apply(
+      at: time,
+      to: tv.textStorage,
+      source: source,
+      defaultColor: configuration.appearance.text.color
+    )
+  }
+
+  /// 只在 ``isRevealing`` 真的翻转时发通知。
+  @MainActor
+  private func notifyRevealingChangeIfNeeded() {
+    guard onRevealingChange != nil else { return }
+    let current = isRevealing
+    guard current != lastNotifiedRevealing else { return }
+    lastNotifiedRevealing = current
+    onRevealingChange?(current)
+  }
+
   /// 推进节奏器并返回本帧字符数。
   ///
   /// 取不到真实帧长时按 60fps 估算：displayLink 的
@@ -662,11 +726,21 @@ public final class InkStreamRenderer: @unchecked Sendable {
 
   /// CADisplayLink 每帧回调。
   ///
-  /// - Parameter frameDuration: 本帧时长（秒）。时间基节奏（``charactersPerSecond``）
-  ///   据此换算推进量；nil 表示取不到真实帧长，回退按 60fps 估算。
+  /// - Parameters:
+  ///   - frameDuration: 本帧时长（秒）。时间基节奏（``charactersPerSecond``）据此换算
+  ///     推进量；nil 表示取不到真实帧长，回退按 60fps 估算。
+  ///   - frameTime: 本帧时刻。逐字渐显（``revealDuration``）用它算每个字的进度；
+  ///     nil 时取当前时刻。
   @MainActor
-  fileprivate func onDisplayFrame(ignorePause: Bool = false, frameDuration: CFTimeInterval? = nil) {
+  fileprivate func onDisplayFrame(
+    ignorePause: Bool = false,
+    frameDuration: CFTimeInterval? = nil,
+    frameTime: CFTimeInterval? = nil
+  ) {
     guard ignorePause || !isDisplayPaused else { return }
+
+    let frameTime = frameTime ?? CACurrentMediaTime()
+    defer { notifyRevealingChangeIfNeeded() }
 
     let snapshot = consumePreloadSnapshot()
     let content = snapshot.content
@@ -705,19 +779,23 @@ public final class InkStreamRenderer: @unchecked Sendable {
       }
 
       if displayedChanged {
+        // 整段按终态颜色重写过，渐显跟踪作废
+        reveal.reset(revealedIndex: displayIndex)
         onUpdate?(content.attributedSubstring(from: NSRange(location: 0, length: displayIndex)))
         bindImageAttachmentsIfNeeded(in: bindRange)
         notifyHeightChangeIfNeeded()
       }
-      if isFinished && finalParseCompleted && displayIndex >= totalLength {
+      if isFinished && finalParseCompleted && displayIndex >= totalLength && reveal.isSettled {
         completeFinishDisplay()
       }
       return
     }
 
     guard totalLength > displayIndex else {
+      // 没有新字要吐，但尾部可能还在渐显——继续推进它，否则颜色停在半透明
+      applyRevealIfNeeded(at: frameTime, source: content)
       consumeDeferredHeightMeasurementIfNeeded()
-      if isFinished && finalParseCompleted {
+      if isFinished && finalParseCompleted && reveal.isSettled {
         completeFinishDisplay()
       }
       return
@@ -728,9 +806,12 @@ public final class InkStreamRenderer: @unchecked Sendable {
     let remaining = totalLength - displayIndex
     let chunkSize: Int
     if pacer != nil {
-      // 时间基：余额不足一个字符的帧推进 0，直接等下一帧
+      // 时间基：余额不足一个字符的帧推进 0，但已揭示的尾部仍要继续渐显
       let step = advancePacer(frameDuration: frameDuration)
-      guard step > 0 else { return }
+      guard step > 0 else {
+        applyRevealIfNeeded(at: frameTime, source: content)
+        return
+      }
       chunkSize = min(step, remaining)
     } else {
       chunkSize = min(max(1, charactersPerFrame), remaining)
@@ -739,6 +820,8 @@ public final class InkStreamRenderer: @unchecked Sendable {
 
     guard let tv = textView else {
       displayIndex = newDisplayIndex
+      // 没有 textStorage 可着色，新字直接算定稿，免得 isSettled 永远为 false
+      reveal.reset(revealedIndex: displayIndex)
       let substring = content.attributedSubstring(from: NSRange(location: 0, length: newDisplayIndex))
       onUpdate?(substring)
       if isFinished && finalParseCompleted && displayIndex >= totalLength {
@@ -754,13 +837,14 @@ public final class InkStreamRenderer: @unchecked Sendable {
     tv.textStorage.replaceCharacters(in: insertionPoint, with: appendContent)
 
     displayIndex = newDisplayIndex
+    applyRevealIfNeeded(at: frameTime, source: content)
     onUpdate?(content.attributedSubstring(from: NSRange(location: 0, length: newDisplayIndex)))
 
     bindImageAttachmentsIfNeeded(in: appendRange)
     notifyHeightChangeIfNeeded()
 
-    // 流结束且最终解析完成且显示追上 → 停止并通知
-    if isFinished && finalParseCompleted && displayIndex >= totalLength {
+    // 流结束且最终解析完成且显示追上、且渐显走完 → 停止并通知
+    if isFinished && finalParseCompleted && displayIndex >= totalLength && reveal.isSettled {
       completeFinishDisplay()
     }
   }
@@ -779,6 +863,8 @@ public final class InkStreamRenderer: @unchecked Sendable {
     let content = preloadContent
     displayIndex = content.length
     preloadLock.unlock()
+    // 未绑定 textView，没有可着色的 storage，直接视为定稿
+    reveal.reset(revealedIndex: displayIndex)
     onUpdate?(content)
     completeFinishDisplay()
   }
@@ -853,7 +939,10 @@ public final class InkStreamRenderer: @unchecked Sendable {
       bindImageAttachmentsIfNeeded()
     }
     displayIndex = totalLength
+    // 整段按终态颜色一次写入，没有渐显可言；不清跟踪的话 isSettled 会卡在 false
+    reveal.reset(revealedIndex: totalLength)
     onUpdate?(content)
+    notifyRevealingChangeIfNeeded()
   }
 }
 
@@ -1258,6 +1347,9 @@ private final class DisplayLinkTarget {
   /// 取 `targetTimestamp - timestamp` 而非假设 1/60：帧率在
   /// `preferredFrameRateRange` 内浮动，按真实帧长算才能让吐字速度稳定。
   @objc func onFrame(_ link: CADisplayLink) {
-    renderer?.onDisplayFrame(frameDuration: link.targetTimestamp - link.timestamp)
+    renderer?.onDisplayFrame(
+      frameDuration: link.targetTimestamp - link.timestamp,
+      frameTime: link.timestamp
+    )
   }
 }
