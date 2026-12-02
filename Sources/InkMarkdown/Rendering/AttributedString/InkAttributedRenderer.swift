@@ -281,12 +281,53 @@ private struct InkRenderer {
     }
   }
 
+  /// 渲染行内子节点。
+  ///
+  /// 软换行单独处理：`SoftBreak` 节点只看得到自己、判断不了两侧是不是 CJK，
+  /// 所以把空格推迟到下一个子节点渲染完再决定要不要补（见 `InkTextScript`）。
+  /// `renderInline` 里的 `case is SoftBreak` 保留作兜底：别处若直接渲染单个
+  /// 软换行节点，仍按 CommonMark 补空格。
   private func renderInlineChildren(of markup: Markup, context: InkTextContext) -> NSAttributedString {
     let result = NSMutableAttributedString()
+    // 上一个子节点是软换行、空格尚未落下
+    var pendingSoftBreak = false
+
     for child in markup.children {
-      result.append(renderInline(child, context: context))
+      if child is SoftBreak {
+        pendingSoftBreak = true
+        continue
+      }
+
+      let rendered = renderInline(child, context: context)
+      if pendingSoftBreak {
+        pendingSoftBreak = false
+        let drop = InkTextScript.shouldDropSoftBreakSpace(
+          between: result.string as NSString,
+          and: rendered.string as NSString
+        )
+        if !drop {
+          appendSoftBreakSpace(to: result)
+        }
+      }
+      result.append(rendered)
+    }
+
+    // 尾部的软换行没有右侧字符可判，按 CommonMark 补空格
+    if pendingSoftBreak {
+      appendSoftBreakSpace(to: result)
     }
     return result
+  }
+
+  /// 补软换行的空格，属性继承前文。
+  ///
+  /// 裸空格没有 font / paragraphStyle / baselineOffset，会让这一行的 baseline
+  /// 随布局路径变化，故继承已渲染尾部字符的属性。
+  private func appendSoftBreakSpace(to target: NSMutableAttributedString) {
+    let attributes = target.length > 0
+      ? target.attributes(at: target.length - 1, effectiveRange: nil)
+      : [:]
+    target.append(NSAttributedString(string: " ", attributes: attributes))
   }
 
   // MARK: - Heading
