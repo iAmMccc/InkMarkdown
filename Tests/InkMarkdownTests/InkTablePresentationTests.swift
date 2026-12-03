@@ -24,7 +24,7 @@ struct InkTablePresentationTests {
     #expect(filterCallCount == 2)
 
     // 渲染一次，测宽与建行共用同一产物（SSOT）
-    let rendered = InkTableRenderHelper.renderRow(
+    let rendered = InkTableCellRenderer.renderRow(
       cells,
       isHeader: false,
       alignments: [],
@@ -33,7 +33,7 @@ struct InkTablePresentationTests {
     )
     #expect(filterCallCount == 2)
 
-    let widths = InkTableRenderHelper.measureColumnContentWidths(
+    let widths = InkTableColumnLayout.measureColumnContentWidths(
       headers: rendered,
       rows: [rendered],
       config: configuration.appearance.table,
@@ -95,14 +95,14 @@ struct InkTablePresentationTests {
     #expect(cell.original == "@@@user")
     #expect(cell.prepared.value == "@@user")
 
-    let rendered = InkTableRenderHelper.renderRow(
+    let rendered = InkTableCellRenderer.renderRow(
       [cell],
       isHeader: true,
       alignments: [],
       config: configuration.appearance.table,
       configuration: configuration
     )
-    _ = InkTableRenderHelper.measureColumnContentWidths(
+    _ = InkTableColumnLayout.measureColumnContentWidths(
       headers: rendered,
       rows: [],
       config: configuration.appearance.table,
@@ -545,7 +545,7 @@ struct InkTablePresentationLayoutTests {
     for (lhs, rhs) in zip(recovered.columnWidths, directSnap.columnWidths) {
       #expect(abs(lhs - rhs) < 0.5)
     }
-    #expect(InkTableRenderHelper.widthsToRatios(recovered.columnWidths) != [])
+    #expect(InkTableColumnLayout.widthsToRatios(recovered.columnWidths) != [])
     #expect(recovered.originalHeaders == directSnap.originalHeaders)
     #expect(recovered.originalRows == directSnap.originalRows)
 
@@ -606,11 +606,11 @@ struct InkTablePresentationLayoutTests {
     direct.setHeaders(
       ["名称", "说明"],
       referenceRows: [[String(repeating: "参考列长样本", count: 8), "短"]],
-      contentWidth: InkTableRenderHelper.contentWidth(for: direct, config: configuration.appearance.table)
+      contentWidth: InkTableColumnLayout.contentWidth(for: direct, config: configuration.appearance.table)
     )
     direct.appendRow(
       ["短", "行内容"],
-      contentWidth: InkTableRenderHelper.contentWidth(for: direct, config: configuration.appearance.table)
+      contentWidth: InkTableColumnLayout.contentWidth(for: direct, config: configuration.appearance.table)
     )
     #expect(directHeightNotifications == 2)
     #expect(direct.hasColumnLayout)

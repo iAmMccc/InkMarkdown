@@ -72,7 +72,7 @@ public final class InkStreamTableView: UIView {
   public override func layoutSubviews() {
     super.layoutSubviews()
     guard !isRebuildingForWidth, lastSnapshot != nil, bounds.width > 0 else { return }
-    let contentWidth = InkTableRenderHelper.contentWidth(for: self, config: config)
+    let contentWidth = InkTableColumnLayout.contentWidth(for: self, config: config)
     guard contentWidth > 0 else { return }
 
     let pendingLayout = lastSnapshot?.hasColumnLayout != true
@@ -112,7 +112,7 @@ public final class InkStreamTableView: UIView {
       headers,
       alignments: alignments,
       referenceRows: referenceRows,
-      contentWidth: InkTableRenderHelper.contentWidth(for: self, config: config)
+      contentWidth: InkTableColumnLayout.contentWidth(for: self, config: config)
     )
   }
 
@@ -191,7 +191,7 @@ public final class InkStreamTableView: UIView {
     if let snapshot = lastSnapshot, snapshot.hasColumnLayout {
       return snapshot.contentWidth
     }
-    return InkTableRenderHelper.contentWidth(for: self, config: config)
+    return InkTableColumnLayout.contentWidth(for: self, config: config)
   }
 
   // MARK: - Setup
@@ -217,7 +217,7 @@ public final class InkStreamTableView: UIView {
   }
 
   private func setupWrapContainer(stack: UIStackView) {
-    let container = InkTableRenderHelper.makeContainer(config: config)
+    let container = InkTableViewSupport.makeContainer(config: config)
 
     addSubview(container)
     container.translatesAutoresizingMaskIntoConstraints = false
@@ -253,7 +253,7 @@ public final class InkStreamTableView: UIView {
       scrollView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -config.horizontalInset),
     ])
 
-    let container = InkTableRenderHelper.makeContainer(config: config)
+    let container = InkTableViewSupport.makeContainer(config: config)
     scrollView.addSubview(container)
     container.translatesAutoresizingMaskIntoConstraints = false
     NSLayoutConstraint.activate([
@@ -352,7 +352,7 @@ public final class InkStreamTableView: UIView {
     guard gesture.state == .began else { return }
     let headers = lastSnapshot?.originalHeaders ?? presentation.headers.map(\.original)
     let rows = lastSnapshot?.originalRows ?? presentation.rows.map { $0.map(\.original) }
-    UIPasteboard.general.string = InkTableRenderHelper.buildPlainText(headers: headers, rows: rows)
-    InkTableRenderHelper.showCopyFeedback(on: self, config: config)
+    UIPasteboard.general.string = InkTableViewSupport.buildPlainText(headers: headers, rows: rows)
+    InkTableViewSupport.showCopyFeedback(on: self, config: config)
   }
 }

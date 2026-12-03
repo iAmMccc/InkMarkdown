@@ -87,7 +87,7 @@ final class InkTableBlockView: UIView {
   override func layoutSubviews() {
     super.layoutSubviews()
     guard !isRebuildingForWidth, bounds.width > 0 else { return }
-    let contentWidth = InkTableRenderHelper.contentWidth(for: self, config: config)
+    let contentWidth = InkTableColumnLayout.contentWidth(for: self, config: config)
     guard contentWidth > 0 else { return }
     let pendingLayout = lastSnapshot?.hasColumnLayout != true
     if layoutMode == .wrap {
@@ -179,7 +179,7 @@ final class InkTableBlockView: UIView {
     alignments: [Table.ColumnAlignment?]
   ) {
     let contentWidth = layoutContentWidthOverride
-      ?? InkTableRenderHelper.contentWidth(for: self, config: config)
+      ?? InkTableColumnLayout.contentWidth(for: self, config: config)
     lastSnapshot = presentation.replace(
       headers: headerSources,
       rows: rowSources,
@@ -193,7 +193,7 @@ final class InkTableBlockView: UIView {
 
   private func setup() {
     let contentWidth = layoutContentWidthOverride
-      ?? InkTableRenderHelper.contentWidth(for: self, config: config)
+      ?? InkTableColumnLayout.contentWidth(for: self, config: config)
     if lastSnapshot?.hasColumnLayout != true, contentWidth > 0 {
       lastSnapshot = presentation.layout(contentWidth: contentWidth)
     }
@@ -215,7 +215,7 @@ final class InkTableBlockView: UIView {
   // MARK: - Wrap 模式
 
   private func setupWrapMode(snapshot: InkTableLayoutSnapshot) {
-    let container = InkTableRenderHelper.makeContainer(config: config)
+    let container = InkTableViewSupport.makeContainer(config: config)
     addSubview(container)
     contentRoot = container
     container.translatesAutoresizingMaskIntoConstraints = false
@@ -265,7 +265,7 @@ final class InkTableBlockView: UIView {
       scrollView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -config.horizontalInset),
     ])
 
-    let container = InkTableRenderHelper.makeContainer(config: config)
+    let container = InkTableViewSupport.makeContainer(config: config)
     scrollView.addSubview(container)
     container.translatesAutoresizingMaskIntoConstraints = false
     NSLayoutConstraint.activate([
@@ -365,8 +365,8 @@ final class InkTableBlockView: UIView {
     guard gesture.state == .began else { return }
     let headers = lastSnapshot?.originalHeaders ?? presentation.headers.map(\.original)
     let rows = lastSnapshot?.originalRows ?? presentation.rows.map { $0.map(\.original) }
-    UIPasteboard.general.string = InkTableRenderHelper.buildPlainText(headers: headers, rows: rows)
-    InkTableRenderHelper.showCopyFeedback(on: self, config: config)
+    UIPasteboard.general.string = InkTableViewSupport.buildPlainText(headers: headers, rows: rows)
+    InkTableViewSupport.showCopyFeedback(on: self, config: config)
   }
 
 }

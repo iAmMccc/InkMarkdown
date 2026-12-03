@@ -4,7 +4,7 @@ import UIKit
 ///
 /// 作为列宽相关计算的**唯一真相（SSOT）**：`attributedText` 整表只渲染一次，
 /// `contentWidth` 用与显示完全相同的 TextKit 配置测得，供测宽、流式扩列判断与实际
-/// 排版三处共用。测量入口是 ``InkTableRenderHelper`` 的私有方法——内容宽只能随渲染
+/// 排版三处共用。测量入口是 ``InkTableCellRenderer`` 的私有方法——内容宽只能随渲染
 /// 产物一起产出，别处无从绕过这份产物自己量一个数。
 ///
 /// ## 为什么要有这一层

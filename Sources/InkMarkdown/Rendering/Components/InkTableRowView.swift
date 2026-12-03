@@ -4,7 +4,7 @@ import UIKit
 ///
 /// ## 为什么不用约束
 ///
-/// 列宽在建行之前就已经算定（内容宽 → ``InkTableRenderHelper/layoutWidths(contentWidths:layoutMode:containerWidth:config:)``），
+/// 列宽在建行之前就已经算定（内容宽 → ``InkTableColumnLayout/layoutWidths(contentWidths:layoutMode:containerWidth:config:)``），
 /// 是确定的数。既然确定，各格的位置就能直接算出来，不需要求解器参与。
 ///
 /// 原先每列约 11 条约束（格子的 top/bottom/bottomLimit/leading/width、文字四边内边距、
@@ -129,7 +129,7 @@ final class InkTableRowView: UIView {
   private func cellInset(forColumn index: Int) -> UIEdgeInsets {
     var right = config.horizontalPadding
     if sorting?.sortableColumns.contains(index) == true {
-      right += InkTableSortArrow.reservedWidth + InkTableRenderHelper.sortArrowGap
+      right += InkTableSortArrow.reservedWidth + InkTableColumnLayout.sortArrowGap
     }
     return UIEdgeInsets(
       top: config.verticalPadding,
@@ -218,7 +218,7 @@ final class InkTableRowView: UIView {
       // 折行的格子才真排一次，用共享测量器，不建视图
       maxTextHeight = max(
         maxTextHeight,
-        InkTableRenderHelper.textHeight(of: cell.attributedText, forWidth: textWidth)
+        InkTableTextMetrics.textHeight(of: cell.attributedText, forWidth: textWidth)
       )
     }
     return ceil(maxTextHeight + config.verticalPadding * 2) + config.separatorThickness
@@ -282,7 +282,7 @@ final class InkTableRowView: UIView {
     guard let cell = rendered.first(where: { $0.attributedText.length > 0 }),
           let font = cell.attributedText
             .attribute(.font, at: 0, effectiveRange: nil) as? UIFont,
-          let baselineInLine = InkTableRenderHelper
+          let baselineInLine = InkTableTextMetrics
             .firstBaselineOffset(of: cell.attributedText)
     else { return fallback }
 

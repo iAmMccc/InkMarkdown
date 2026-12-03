@@ -13,15 +13,15 @@ struct InkAuditSemanticRegressionTests {
     configuration.appearance.supportsDynamicType = false
     let table = configuration.appearance.table
     let host = UIView(frame: CGRect(x: 0, y: 0, width: 744, height: 200))
-    let wideContentWidth = InkTableRenderHelper.contentWidth(for: host, config: table)
+    let wideContentWidth = InkTableColumnLayout.contentWidth(for: host, config: table)
     host.frame.size.width = 375
-    let narrowContentWidth = InkTableRenderHelper.contentWidth(for: host, config: table)
+    let narrowContentWidth = InkTableColumnLayout.contentWidth(for: host, config: table)
 
     let headers = ["名称", "说明"]
     let rows = [["长标题", String(repeating: "一段足够长的内容", count: 8)]]
     let headerCells = headers.map { InkTableCellSource.raw($0).accepted(using: configuration) }
     let rowCells = rows.map { row in row.map { InkTableCellSource.raw($0).accepted(using: configuration) } }
-    let renderedHeaders = InkTableRenderHelper.renderRow(
+    let renderedHeaders = InkTableCellRenderer.renderRow(
       headerCells,
       isHeader: true,
       alignments: [],
@@ -29,7 +29,7 @@ struct InkAuditSemanticRegressionTests {
       configuration: configuration
     )
     let renderedRows = rowCells.map {
-      InkTableRenderHelper.renderRow(
+      InkTableCellRenderer.renderRow(
         $0,
         isHeader: false,
         alignments: [],
@@ -37,13 +37,13 @@ struct InkAuditSemanticRegressionTests {
         configuration: configuration
       )
     }
-    let wide = InkTableRenderHelper.measureColumnContentWidths(
+    let wide = InkTableColumnLayout.measureColumnContentWidths(
       headers: renderedHeaders,
       rows: renderedRows,
       config: table,
       containerWidth: wideContentWidth
     )
-    let narrow = InkTableRenderHelper.measureColumnContentWidths(
+    let narrow = InkTableColumnLayout.measureColumnContentWidths(
       headers: renderedHeaders,
       rows: renderedRows,
       config: table,

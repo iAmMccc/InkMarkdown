@@ -134,8 +134,8 @@ struct AccessibilityAndDynamicTypeTests {
     let normalRowCells = rows.map { row in row.map { InkTableCellSource.raw($0).accepted(using: normal) } }
     let accessibilityHeaderCells = headers.map { InkTableCellSource.raw($0).accepted(using: accessibility) }
     let accessibilityRowCells = rows.map { row in row.map { InkTableCellSource.raw($0).accepted(using: accessibility) } }
-    let normalWidths = InkTableRenderHelper.measureColumnContentWidths(
-      headers: InkTableRenderHelper.renderRow(
+    let normalWidths = InkTableColumnLayout.measureColumnContentWidths(
+      headers: InkTableCellRenderer.renderRow(
         normalHeaderCells,
         isHeader: true,
         alignments: [],
@@ -143,7 +143,7 @@ struct AccessibilityAndDynamicTypeTests {
         configuration: normal
       ),
       rows: normalRowCells.map {
-        InkTableRenderHelper.renderRow(
+        InkTableCellRenderer.renderRow(
           $0,
           isHeader: false,
           alignments: [],
@@ -154,8 +154,8 @@ struct AccessibilityAndDynamicTypeTests {
       config: normal.appearance.table,
       containerWidth: 2_000
     )
-    let accessibilityWidths = InkTableRenderHelper.measureColumnContentWidths(
-      headers: InkTableRenderHelper.renderRow(
+    let accessibilityWidths = InkTableColumnLayout.measureColumnContentWidths(
+      headers: InkTableCellRenderer.renderRow(
         accessibilityHeaderCells,
         isHeader: true,
         alignments: [],
@@ -163,7 +163,7 @@ struct AccessibilityAndDynamicTypeTests {
         configuration: accessibility
       ),
       rows: accessibilityRowCells.map {
-        InkTableRenderHelper.renderRow(
+        InkTableCellRenderer.renderRow(
           $0,
           isHeader: false,
           alignments: [],
@@ -197,12 +197,12 @@ struct AccessibilityAndDynamicTypeTests {
 
     let normalCell = descendants(of: UITextView.self, in: normalStream)[0]
     let accessibilityCell = descendants(of: UITextView.self, in: accessibilityStream)[0]
-    let normalHelperFont = InkTableRenderHelper.font(
+    let normalHelperFont = InkTableTextMetrics.font(
       isHeader: true,
       config: normal.appearance.table,
       configuration: normal
     )
-    let accessibilityHelperFont = InkTableRenderHelper.font(
+    let accessibilityHelperFont = InkTableTextMetrics.font(
       isHeader: true,
       config: accessibility.appearance.table,
       configuration: accessibility

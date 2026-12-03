@@ -262,7 +262,7 @@ struct InkTablePresentation {
     }
     let measureRows = renderedReferenceRows + renderedRows
     let maximumColumnWidth: CGFloat? = layoutMode == .scroll ? .greatestFiniteMagnitude : nil
-    let widths = InkTableRenderHelper.measureColumnContentWidths(
+    let widths = InkTableColumnLayout.measureColumnContentWidths(
       headers: renderedHeaders,
       rows: measureRows,
       config: config,
@@ -282,7 +282,7 @@ struct InkTablePresentation {
   ) -> InkTableLayoutSnapshot {
     // 折算成绝对列宽：wrap 走比例分配再乘容器宽（比例里算进列宽下限，见 widthsToRatios），
     // scroll 保持自然宽度
-    let layoutWidths = InkTableRenderHelper.layoutWidths(
+    let layoutWidths = InkTableColumnLayout.layoutWidths(
       contentWidths: columnWidths,
       layoutMode: layoutMode,
       containerWidth: contentWidth,
@@ -338,9 +338,9 @@ struct InkTablePresentation {
     return false
   }
 
-  /// 渲染一行/一组表头，交给 ``InkTableRenderHelper`` 定案属性与内容宽。
+  /// 渲染一行/一组表头，交给 ``InkTableCellRenderer`` 定案属性与内容宽。
   private func render(_ cells: [InkTablePreparedCell], isHeader: Bool) -> [InkRenderedCell] {
-    InkTableRenderHelper.renderRow(
+    InkTableCellRenderer.renderRow(
       cells,
       isHeader: isHeader,
       alignments: alignments,
