@@ -1,6 +1,9 @@
 import UIKit
 import Kingfisher
 
+// 磁盘缓存的序列化器：把 UIImage 的 scale 与图片数据一起编码，补回 PNG/JPEG 丢失的点尺寸信息。
+// 供 InkKingfisherImageBackend 的磁盘读写使用。
+
 /// PNG/JPEG 不保留 UIImage 的点尺寸；与图片数据一起保存实际 scale，确保磁盘往返不改变布局。
 struct InkImageCacheSerializer: CacheSerializer {
   private struct Entry: Codable {

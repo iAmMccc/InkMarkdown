@@ -1,5 +1,8 @@
 import UIKit
 
+// 自定义 NSLayoutManager 及其配套：行内代码的圆角背景、引用块左侧竖线，都在绘制回调里画出。
+// 顶部的 attribute key 与两个 *Info struct 承载这些标记的配置，随文字一起存在 textStorage。
+
 /// 自定义 attribute key：标记行内代码区域，由 LayoutManager 绘制圆角背景。
 public extension NSAttributedString.Key {
   static let inkInlineCodeBackground = NSAttributedString.Key("inkInlineCodeBackground")
@@ -116,8 +119,11 @@ public final class InkMarkdownLayoutManager: NSLayoutManager {
 
     context.restoreGState()
   }
+}
 
-  // MARK: - 行切分
+// MARK: - 行切分
+
+extension InkMarkdownLayoutManager {
 
   /// 这段文字覆盖的那几行，每行的纵向范围（绘制坐标系）。
   ///
@@ -166,8 +172,11 @@ public final class InkMarkdownLayoutManager: NSLayoutManager {
     // 那种情况画原来的矩形，至少不会整段背景消失
     return pieces.isEmpty ? [rect] : pieces
   }
+}
 
-  // MARK: - Blockquote Bar
+// MARK: - Blockquote Bar
+
+extension InkMarkdownLayoutManager {
 
   private func drawBlockquoteBars(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
     guard let textStorage = textStorage, let textContainer = textContainers.first else { return }

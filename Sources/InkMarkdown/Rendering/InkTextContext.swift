@@ -1,12 +1,14 @@
 import UIKit
 import CoreText
 
-/// 行内渲染的样式上下文，随行内递归**向下传递**（context 下传，取代旧的 render-then-rewrite）。
+// 行内渲染的样式上下文与其派生方法：字体 / 颜色 / 链接 / 缩进 / 递归深度等
+// 随行内递归向下传递的纯值状态。由 InkAttributedRenderer 的行内路径消费。
+
+/// 行内渲染的样式上下文，随行内递归**向下传递**。
 ///
 /// 设计要义：每个行内节点基于父级 context **派生**出新 context 交给子节点；叶子节点
 /// （Text / InlineCode / Image）在生成 run 时**一次性**挂上正确的 font / color / link，
-/// 不再存在"先渲染子节点、父节点回头 enumerate 覆盖"的过程——样式互踩的 bug 从根上消除
-/// （如标题里的行内代码不再被标题字体抹掉、链接色与引用色不再互相覆盖）。
+/// 样式互踩的 bug 从根上消除（如标题里的行内代码不被标题字体抹掉、链接色与引用色不互相覆盖）。
 ///
 /// 纯值语义：所有派生方法返回新实例，不修改自身。
 struct InkTextContext {
@@ -102,7 +104,7 @@ struct InkTextContext {
     if let desc = font.fontDescriptor.withSymbolicTraits(traits) {
       copy.font = UIFont(descriptor: desc, size: font.pointSize)
     } else if trait == .traitItalic {
-      // 字体无 italic 变体：退回人工倾斜（与旧 applyTrait 的 obliqueness 兜底一致）。
+      // 字体无 italic 变体：退回人工倾斜。
       copy.obliqueness = 0.25
     }
     return copy

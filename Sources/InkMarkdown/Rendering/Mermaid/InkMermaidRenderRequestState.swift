@@ -1,5 +1,8 @@
 import Foundation
 
+// 单次 Mermaid 渲染的 completion 闸门与超时 / 取消协调：把一次渲染的回调、轮询与失效集中到主 actor。
+// 由 InkMermaidImageRenderer 每次渲染新建实例，WKNavigationDelegate 的迟到回调据此按 generation 甄别。
+
 /// 单次 Mermaid 渲染的 completion gate。
 ///
 /// WebKit 的 JavaScript / snapshot API 不保证会及时响应 Task 取消。该 gate 由主 actor
@@ -16,7 +19,11 @@ final class InkMermaidRenderRequestState: Sendable {
   private var invalidationHandler: (() -> Void)?
 
   var isOpen: Bool { isActive }
+}
 
+// MARK: - 超时
+
+extension InkMermaidRenderRequestState {
   func armTimeout(after timeout: TimeInterval) {
     timeoutTask?.cancel()
     timeoutTask = Task { @MainActor [weak self] in
@@ -30,10 +37,14 @@ final class InkMermaidRenderRequestState: Sendable {
     }
   }
 
-  func setInvalidationHandler(_ handler: @escaping () -> Void) {
-    invalidationHandler = handler
+  private static func nanoseconds(for timeout: TimeInterval) -> UInt64 {
+    UInt64(max(0, timeout) * 1_000_000_000)
   }
+}
 
+// MARK: - 回调 gate
+
+extension InkMermaidRenderRequestState {
   func awaitCallback<T: Sendable>(
     _ start: @escaping (@escaping (Result<T, Error>) -> Void) -> Void
   ) async throws -> T {
@@ -66,6 +77,21 @@ final class InkMermaidRenderRequestState: Sendable {
     })
   }
 
+  private func complete<T: Sendable>(
+    operationID: UUID,
+    result: Result<T, Error>,
+    continuation: CheckedContinuation<T, Error>
+  ) {
+    guard isActive, pendingID == operationID else { return }
+    pendingID = nil
+    failPending = nil
+    continuation.resume(with: result)
+  }
+}
+
+// MARK: - 轮询
+
+extension InkMermaidRenderRequestState {
   /// 轮询间隔 sleep；超时/取消后尽快结束，避免 poll 在 invalidate 后继续空转。
   func pollSleep(nanoseconds: UInt64) async throws {
     let chunk: UInt64 = 10_000_000
@@ -77,6 +103,14 @@ final class InkMermaidRenderRequestState: Sendable {
       remaining -= step
     }
     try throwIfInactive()
+  }
+}
+
+// MARK: - 失效与生命周期
+
+extension InkMermaidRenderRequestState {
+  func setInvalidationHandler(_ handler: @escaping () -> Void) {
+    invalidationHandler = handler
   }
 
   func throwIfInactive() throws {
@@ -104,20 +138,5 @@ final class InkMermaidRenderRequestState: Sendable {
     failPending = nil
     fail?(error)
     pendingID = nil
-  }
-
-  private func complete<T: Sendable>(
-    operationID: UUID,
-    result: Result<T, Error>,
-    continuation: CheckedContinuation<T, Error>
-  ) {
-    guard isActive, pendingID == operationID else { return }
-    pendingID = nil
-    failPending = nil
-    continuation.resume(with: result)
-  }
-
-  private static func nanoseconds(for timeout: TimeInterval) -> UInt64 {
-    UInt64(max(0, timeout) * 1_000_000_000)
   }
 }

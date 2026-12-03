@@ -1,5 +1,8 @@
 import UIKit
 
+// 一次渲染的配置容器：聚合样式、行内语法扩展、块级路由、源文本过滤与链接回调等可插拔要素。
+// 闭包与开放扩展点用 @unchecked Sendable 存储隔离并发检查，并配套语义身份以支持配置的等价比较与复用。
+
 /// 为含运行时状态的语法或 block handler 提供配置语义比较。
 ///
 /// 未实现本协议的第三方扩展会被保守视为不等价，避免只按动态类型比较而漏掉状态变化。
@@ -146,6 +149,11 @@ public struct InkConfiguration: Sendable {
     self.blockHandlerStorage = InkBlockHandlerStorage(handlers: blockHandlers)
     self.linkTapHandlerSemanticIdentity = linkTapHandler == nil ? nil : .unique()
   }
+}
+
+// MARK: - 可变 setter 与开关
+
+extension InkConfiguration {
 
   /// 设置源文本过滤器，并显式声明其渲染语义身份。
   ///
@@ -183,6 +191,11 @@ public struct InkConfiguration: Sendable {
   public mutating func enableLaTeXRendering() {
     appearance.latexRendering.isEnabled = true
   }
+}
+
+// MARK: - 默认配置与工厂
+
+extension InkConfiguration {
 
   /// 核心库内置的默认块级路由（思考过程块 + 代码块 + 表格 + 分割线）。
   public static var defaultBlockHandlers: [InkBlockHandler] {
@@ -196,6 +209,11 @@ public struct InkConfiguration: Sendable {
 
   /// 标准配置：全局样式 + 无行内扩展 + 默认块级路由。
   public static var standard: InkConfiguration { InkConfiguration() }
+}
+
+// MARK: - 渲染语义比较
+
+extension InkConfiguration {
 
   /// 判断两个配置是否在渲染语义上等价（包含样式、环境、语法扩展与处理器）。
   ///

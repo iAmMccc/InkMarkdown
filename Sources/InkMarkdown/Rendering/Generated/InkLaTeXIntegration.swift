@@ -1,6 +1,9 @@
 import UIKit
 import Markdown
 
+// LaTeX 在核心渲染管线里的接入面：公开配置、把已注册 addon renderer 适配成图片 loader，
+// 以及识别 `$...$` / `$$...$$` / `\(...\)` / `\[...\]` 的行内语法与块级 handler。
+
 /// LaTeX 图片渲染的公开配置。默认关闭，保持既有 Markdown 文本行为。
 public struct InkLaTeXRendering: Equatable, Sendable {
   /// 是否启用 LaTeX 渲染总开关。开启前必须链接 `InkMarkdownLaTeX` product 并调用

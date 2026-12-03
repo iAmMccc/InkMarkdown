@@ -2,6 +2,9 @@ import Foundation
 import UIKit
 import WebKit
 
+// Mermaid 离屏图片渲染器：用本地固定版本的 WebKit bridge 把 Mermaid 源码渲成 PNG，全程限定主 actor。
+// 渲染入口与重试、WebView 生命周期、图表求值与轮询、快照、WKNavigationDelegate 回调分置于下方各 extension。
+
 /// 基于本地、固定版本 Mermaid 的离线图片渲染器。
 ///
 /// 此对象不持有图片缓存；调用方应将 `InkMermaidRenderRequest.cacheIdentity()` 交给现有图片
@@ -37,6 +40,11 @@ public final class InkMermaidImageRenderer: NSObject {
     self.bridgeURL = bundle.url(forResource: "InkMermaidBridge", withExtension: "html")
     super.init()
   }
+}
+
+// MARK: - 渲染入口与重试
+
+extension InkMermaidImageRenderer {
 
   /// 使用离线 HTML bridge 把 Mermaid 代码渲染为 PNG。调用方可按错误类别显示占位图或诊断。
   public func render(_ request: InkMermaidRenderRequest) async throws -> InkMermaidRenderResult {
@@ -116,6 +124,11 @@ public final class InkMermaidImageRenderer: NSObject {
       return false
     }
   }
+}
+
+// MARK: - WebView 生命周期与输入校验
+
+extension InkMermaidImageRenderer {
 
   private func ensureWebView() -> WKWebView {
     if let webView { return webView }
@@ -173,6 +186,11 @@ public final class InkMermaidImageRenderer: NSObject {
     webView?.navigationDelegate = nil
     webView = nil
   }
+}
+
+// MARK: - 图表求值与结果轮询
+
+extension InkMermaidImageRenderer {
 
   private func evaluateDiagram(
     _ request: InkMermaidRenderRequest,
@@ -281,6 +299,11 @@ public final class InkMermaidImageRenderer: NSObject {
     discardWebView(for: state)
     throw InkMermaidRenderError.timedOut
   }
+}
+
+// MARK: - 快照
+
+extension InkMermaidImageRenderer {
 
   private func snapshot(
     plan: InkMermaidRasterPlan,

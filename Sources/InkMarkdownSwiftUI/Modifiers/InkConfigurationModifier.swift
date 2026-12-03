@@ -1,12 +1,8 @@
-//
-//  InkConfigurationModifier.swift
-//  InkMarkdownSwiftUI
-//
-//  Created by InkMarkdown on 2026/8/18.
-//
-
 import SwiftUI
 import InkMarkdown
+
+// InkConfiguration 的环境注入：一个 EnvironmentKey 加 View 便捷修饰符。
+// 子层级的 InkMarkdownView 未显式传配置时，沿视图层级读取此环境值。
 
 private struct InkConfigurationKey: EnvironmentKey {
   static let defaultValue: InkConfiguration? = nil

@@ -1,6 +1,8 @@
 import CoreGraphics
 import UIKit
 
+// 图片尺寸计算的无状态工具函数：占位高度，以及按最大宽度与高度策略适配出的显示尺寸。
+
 /// 行内 attachment 在图片未就绪时的占位高度（约一行，与块级加载骨架无关）。
 func inlineUnresolvedAttachmentHeight() -> CGFloat {
   max(20, UIFont.systemFont(ofSize: UIFont.labelFontSize).lineHeight)

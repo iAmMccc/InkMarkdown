@@ -1,12 +1,13 @@
 import UIKit
 import Markdown
 
-// MARK: - 表格单元格渲染（SSOT）
+// 表格单元格渲染的唯一入口（命名空间 enum）：把 InkTablePreparedCell 渲染成测宽与
+// 排版共用的 InkTableRenderedCell；内容宽的测量封在内部，别处不得绕过产物自行测量。
 
-/// 单元格渲染的唯一入口：把 ``InkTablePreparedCell`` 产出测宽与排版共用的 ``InkRenderedCell``。
+/// 单元格渲染的唯一入口：把 ``InkTablePreparedCell`` 产出测宽与排版共用的 ``InkTableRenderedCell``。
 ///
 /// 内容宽的测量入口 `measureContentWidth` 是本类型的**私有**方法——内容宽只能随渲染产物
-/// 一起产出，别处无从绕过产物自己量一个数（见 ``InkRenderedCell``）。字体解析与文本度量
+/// 一起产出，别处无从绕过产物自己量一个数（见 ``InkTableRenderedCell``）。字体解析与文本度量
 /// 复用 ``InkTableTextMetrics``，列宽分配见 ``InkTableColumnLayout``。
 @MainActor enum InkTableCellRenderer {
 
@@ -35,7 +36,7 @@ import Markdown
     return ceil(manager.usedRect(for: container).width)
   }
 
-  /// 渲染一个单元格，产出测宽与排版共用的 ``InkRenderedCell``。
+  /// 渲染一个单元格，产出测宽与排版共用的 ``InkTableRenderedCell``。
   ///
   /// 段落样式、`baselineOffset` 与内容宽都在这里一次定案：测量侧与显示侧读同一个值，
   /// 不存在两边属性漂移导致列宽与实际排版打架的可能。
@@ -50,7 +51,7 @@ import Markdown
     alignments: [Table.ColumnAlignment?],
     config: InkAppearance.Table,
     configuration: InkConfiguration
-  ) -> InkRenderedCell {
+  ) -> InkTableRenderedCell {
     let baseFont = InkTableTextMetrics.font(isHeader: isHeader, config: config, configuration: configuration)
     let textColor: UIColor = isHeader ? config.headerColor : config.bodyColor
 
@@ -105,7 +106,7 @@ import Markdown
 
     // 测宽串：只加左对齐样式。baselineOffset 是纵向偏移、不影响水平步进，测宽不需要。
     // 与显示串共享同一份 inlineAttr（字体 / 字形完全一致），仍是"按它量、用它排"；
-    // 两个串各写一次、互不覆写，不再有"测宽必须发生在覆写之前"的时序不变量
+    // 两个串各写一次、互不覆写，彼此独立
     let measuringText = NSMutableAttributedString(attributedString: inlineAttr)
     measuringText.addAttribute(.paragraphStyle, value: measuringStyle, range: fullRange)
     let contentWidth = measureContentWidth(measuringText)
@@ -117,7 +118,7 @@ import Markdown
       .baselineOffset: baselineOffset,
     ], range: fullRange)
 
-    return InkRenderedCell(attributedText: displayText, contentWidth: contentWidth)
+    return InkTableRenderedCell(attributedText: displayText, contentWidth: contentWidth)
   }
 
   /// 渲染一行。
@@ -127,7 +128,7 @@ import Markdown
     alignments: [Table.ColumnAlignment?],
     config: InkAppearance.Table,
     configuration: InkConfiguration
-  ) -> [InkRenderedCell] {
+  ) -> [InkTableRenderedCell] {
     cells.enumerated().map { columnIndex, cell in
       renderCell(
         cell,

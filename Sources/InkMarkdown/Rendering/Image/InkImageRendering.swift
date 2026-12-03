@@ -1,5 +1,8 @@
 import UIKit
 
+// 图片渲染的公开配置聚合：开关、后端、安全策略、尺寸、交互回调与地址解析规则，连同几个取值类型。
+// 配置是值类型，闭包与后端以语义身份参与相等性比较（见底部 Equatable）。
+
 /// 0.0.1 的图片回调没有 `@Sendable` / actor 约束；兼容存储不改变其调用线程契约。
 private struct InkImageCallbackStorage: @unchecked Sendable {
   var imageTap: ((ImageSource, UIImage?) -> Void)?

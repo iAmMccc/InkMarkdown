@@ -1,5 +1,8 @@
 import Foundation
 
+// 图片加载的安全与 URL 规范化策略：scheme/host 白名单、query/fragment 剥离、重定向与响应大小上限。
+// renderer、Block 路由与后端共用下方 extension 里的判定入口。
+
 /// 图片加载的安全与 URL 规范化策略。
 ///
 /// 本类型聚合两类边界（术语见 ADR-006）：

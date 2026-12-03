@@ -1,6 +1,7 @@
 import UIKit
 
-// MARK: - 表格视图共享支持
+// InkTableBlockView 与 InkStreamTableView 共用的视图层工具（命名空间 enum）：
+// 外框容器构造、长按复制的纯文本拼装、复制成功反馈 toast。
 
 /// `InkTableBlockView` 与 `InkStreamTableView` 两个表格视图共用的视图层工具：
 /// 外框容器、长按复制的纯文本拼装与复制反馈。

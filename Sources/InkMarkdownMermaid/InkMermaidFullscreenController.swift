@@ -2,6 +2,9 @@ import InkMarkdown
 import UIKit
 import WebKit
 
+// Mermaid 全屏查看器控制器：用活的 WKWebView 显示矢量 SVG（可缩放），复用离屏渲染那套 bridge 资源。
+// 本会话从核心移入本 addon，依赖 package 级的 InkMermaidBridgeEncoding 转义注入脚本。
+
 /// Mermaid 全屏查看器：活 `WKWebView` 矢量渲染，支持双指缩放。
 ///
 /// 与 ``InkMermaidImageRenderer`` 的离屏截图不同，这里显示的是活的 SVG——清晰、可无限
@@ -88,6 +91,12 @@ public final class InkMermaidFullscreenController: UIViewController {
       height: max(0, view.bounds.height - navBar.frame.maxY)
     )
   }
+
+}
+
+// MARK: - 关闭与页面加载
+
+extension InkMermaidFullscreenController {
 
   @objc private func dismissSelf() {
     dismiss(animated: true)

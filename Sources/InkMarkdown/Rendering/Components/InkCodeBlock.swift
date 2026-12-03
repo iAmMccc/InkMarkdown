@@ -1,5 +1,8 @@
 import UIKit
 
+// 代码块的 Block 与其内部视图：圆角灰底容器里用等宽字体渲染整段代码。
+// InkCodeBlock 是可复用 Block，makeView / updateExistingView 产出并复用 InkCodeBlockView。
+
 /// 代码块 Block：圆角灰背容器内渲染等宽字体代码。
 public struct InkCodeBlock: InkRenderableBlock, InkReusableBlock {
   public let code: String
@@ -71,6 +74,7 @@ public struct InkCodeBlock: InkRenderableBlock, InkReusableBlock {
 
 // MARK: - 内部视图
 
+/// 代码块的内部视图：圆角容器里用等宽字体 UILabel 渲染代码，高度自测、不走 Auto Layout。
 final class InkCodeBlockView: UIView {
 
   private let code: String
@@ -101,6 +105,43 @@ final class InkCodeBlockView: UIView {
   required init?(coder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
   }
+
+  override func sizeThatFits(_ size: CGSize) -> CGSize {
+    let targetWidth = InkDisplayMetrics.resolvedMeasurementWidth(
+      proposal: size.width,
+      bounds: bounds.width
+    )
+    guard targetWidth > 0 else {
+      return CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
+    }
+    let contentWidth = max(0, targetWidth - config.horizontalPadding * 2)
+    let labelSize = label.sizeThatFits(CGSize(width: contentWidth, height: .greatestFiniteMagnitude))
+    let totalHeight = labelSize.height + config.verticalPadding * 2 + config.spacingToText
+    return CGSize(width: targetWidth, height: ceil(totalHeight))
+  }
+
+  override var intrinsicContentSize: CGSize {
+    sizeThatFits(CGSize(width: bounds.width > 0 ? bounds.width : UIView.noIntrinsicMetric, height: .greatestFiniteMagnitude))
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let width = bounds.width
+    let height = bounds.height
+    guard width > 0, height > 0 else { return }
+
+    let containerHeight = max(0, height - config.spacingToText)
+    container.frame = CGRect(x: 0, y: 0, width: width, height: containerHeight)
+
+    let labelWidth = max(0, width - config.horizontalPadding * 2)
+    let labelHeight = max(0, containerHeight - config.verticalPadding * 2)
+    label.frame = CGRect(x: config.horizontalPadding, y: config.verticalPadding, width: labelWidth, height: labelHeight)
+  }
+}
+
+// MARK: - 内容应用
+
+extension InkCodeBlockView {
 
   private func setup() {
     apply(
@@ -162,37 +203,5 @@ final class InkCodeBlockView: UIView {
     accessibilityLabel = language.map { "\($0) 代码块" } ?? "代码块"
     accessibilityValue = trimmed
     invalidateIntrinsicContentSize()
-  }
-
-  override func sizeThatFits(_ size: CGSize) -> CGSize {
-    let targetWidth = InkDisplayMetrics.resolvedMeasurementWidth(
-      proposal: size.width,
-      bounds: bounds.width
-    )
-    guard targetWidth > 0 else {
-      return CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
-    }
-    let contentWidth = max(0, targetWidth - config.horizontalPadding * 2)
-    let labelSize = label.sizeThatFits(CGSize(width: contentWidth, height: .greatestFiniteMagnitude))
-    let totalHeight = labelSize.height + config.verticalPadding * 2 + config.spacingToText
-    return CGSize(width: targetWidth, height: ceil(totalHeight))
-  }
-
-  override var intrinsicContentSize: CGSize {
-    sizeThatFits(CGSize(width: bounds.width > 0 ? bounds.width : UIView.noIntrinsicMetric, height: .greatestFiniteMagnitude))
-  }
-
-  override func layoutSubviews() {
-    super.layoutSubviews()
-    let width = bounds.width
-    let height = bounds.height
-    guard width > 0, height > 0 else { return }
-
-    let containerHeight = max(0, height - config.spacingToText)
-    container.frame = CGRect(x: 0, y: 0, width: width, height: containerHeight)
-
-    let labelWidth = max(0, width - config.horizontalPadding * 2)
-    let labelHeight = max(0, containerHeight - config.verticalPadding * 2)
-    label.frame = CGRect(x: config.horizontalPadding, y: config.verticalPadding, width: labelWidth, height: labelHeight)
   }
 }

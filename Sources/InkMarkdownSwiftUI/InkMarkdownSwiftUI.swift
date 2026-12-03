@@ -1,9 +1,4 @@
-//
-//  InkMarkdownSwiftUI.swift
-//  InkMarkdownSwiftUI
-//
-//  InkMarkdownSwiftUI 模块公共导出入口。
-//
+// InkMarkdownSwiftUI 模块公共导出入口。
 
 import SwiftUI
 import InkMarkdown

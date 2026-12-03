@@ -1,32 +1,29 @@
 import UIKit
 
+// 表格的一行视图：手动摆 frame 的单元格、自测行高、把分隔线合成一条 CAShapeLayer。
+// 由 InkTableBlockView / InkStreamTableView 承载进各自的 UIStackView。
+
 /// 表格的一行：各单元格**手动摆 frame**，不走 Auto Layout。
 ///
 /// ## 为什么不用约束
 ///
-/// 列宽在建行之前就已经算定（内容宽 → ``InkTableColumnLayout/layoutWidths(contentWidths:layoutMode:containerWidth:config:)``），
-/// 是确定的数。既然确定，各格的位置就能直接算出来，不需要求解器参与。
-///
-/// 原先每列约 11 条约束（格子的 top/bottom/bottomLimit/leading/width、文字四边内边距、
-/// 竖分隔线四边），一张 237 行 11 列的表要解两万多条——Auto Layout 的求解是超线性的。
-/// 改手动 frame 后这部分归零，摆放成本是 O(列数) 的纯赋值。
+/// 列宽在建行前已由 ``InkTableColumnLayout/layoutWidths(contentWidths:layoutMode:containerWidth:config:)``
+/// 算定，是确定的数；各格位置直接算得出，不必让 Auto Layout 为每格每列解约束——求解超线性，
+/// 长表（如 237 行 11 列）上这是主要开销。
 ///
 /// ## 行高由谁定
 ///
-/// 本视图的 `intrinsicContentSize.height` 报"各格文字高度的最大值 + 上下内边距 + 底边线"，
-/// 由承载它的 `UIStackView` 读取。高度只跟列宽与文字有关，列宽变了要调
-/// ``updateColumnWidths(_:)``，它会重新测高并失效 intrinsic。
+/// `intrinsicContentSize.height` 报"各格文字高度的最大值 + 上下内边距 + 底边线"，由承载它的
+/// `UIStackView` 读取。列宽变了调 ``updateColumnWidths(_:)`` 重新测高。
 ///
 /// ## 分隔线
 ///
-/// 底边线与列间线都不建视图，合成一条 path 交给一个 `CAShapeLayer`。
-/// 每行省下"列数"个节点与四倍的约束。底边线算进本行行高，故表格整体高度与
-/// 原先"行视图 + 独立分隔线视图"逐个相加的结果一致。
+/// 底边线与列间线合成一条 path 交给一个 `CAShapeLayer`，不建独立视图；底边线算进本行行高。
 @MainActor
 final class InkTableRowView: UIView {
 
   /// 渲染产物。测高要读 `contentWidth` 与 `attributedText`，故一直留着
-  private let rendered: [InkRenderedCell]
+  private let rendered: [InkTableRenderedCell]
 
   /// 各列的单元格视图，按列序
   private var cells: [InkTableCellTextView] = []
@@ -49,10 +46,8 @@ final class InkTableRowView: UIView {
 
   /// 分隔线图层：底边线 + 列间线合成一条 path。
   ///
-  /// ## 为什么不用 `draw(_:)`
-  ///
-  /// `draw` 会按 `bounds` 分配 backing store。表格单元格不限长度，超长内容折行后行高
-  /// 可达上万 pt，那一行的 backing store 是 `13360 × 358 × 3x × 4B ≈ 172MB`，直接爆内存。
+  /// 不用 `draw(_:)`：`draw` 按 `bounds` 分配 backing store，而单元格不限长度，超长内容
+  /// 折行后行高可达上万 pt（如 `13360 × 358 × 3x × 4B ≈ 172MB`），直接爆内存。
   /// `CAShapeLayer` 填纯色走 GPU，不占 bitmap，行多高都一样
   private let separatorLayer = CAShapeLayer()
 
@@ -63,7 +58,7 @@ final class InkTableRowView: UIView {
   private var sortArrows: [Int: InkTableSortArrow] = [:]
 
   init(
-    rendered: [InkRenderedCell],
+    rendered: [InkTableRenderedCell],
     isHeader: Bool,
     config: InkAppearance.Table,
     configuration: InkConfiguration,
@@ -76,8 +71,7 @@ final class InkTableRowView: UIView {
       textStyle: .body,
       compatibleWith: configuration.renderEnvironment.traitCollection
     )
-    // 排序只作用于表头：数据行拿着它没有意义，还会让 layoutSubviews 多走一遍
-    // 无用的箭头摆放
+    // 排序只作用于表头：数据行拿着它没有意义，还会让 layoutSubviews 多走一遍无用的箭头摆放
     self.sorting = isHeader ? sorting : nil
     super.init(frame: .zero)
 
@@ -87,12 +81,9 @@ final class InkTableRowView: UIView {
     separatorLayer.fillColor = config.separatorColor.cgColor
     layer.addSublayer(separatorLayer)
 
-    // 行高只认自己测出来的那个数，不接受栈的分配。
-    //
-    // 承载行的 UIStackView 是 alignment = .fill，会把自身高度分摊给各 arranged
-    // subview。原先行内有一整套约束（格子顶底 + 内边距）顶着，分摊不动；现在行内是
-    // 手动 frame，只剩 intrinsicContentSize 这一个依据，不把两个优先级提到 required，
-    // 行会被拉高或压扁，表现为分隔线错位
+    // 行高只认自测值，不接受栈的分配：承载行的 UIStackView 是 alignment = .fill，会把自身
+    // 高度分摊给各 arranged subview；行内是手动 frame、只剩 intrinsicContentSize 一个依据，
+    // 不把两个优先级提到 required，行会被拉高或压扁，表现为分隔线错位
     setContentHuggingPriority(.required, for: .vertical)
     setContentCompressionResistancePriority(.required, for: .vertical)
 
@@ -104,10 +95,9 @@ final class InkTableRowView: UIView {
         contentInset: cellInset(forColumn: index)
       )
       if self.sorting?.sortableColumns.contains(index) == true {
-        // 可排序表头格的点击要整格生效。UITextView 可选中、会参与手势竞争，
-        // 把它从触摸链里摘出去，点击才稳定落到本行上。
-        // 代价是该列表头的文字不可选、其中的链接点不了——排序列的表头是标签而非内容，
-        // 这个取舍只影响显式配置为可排序的列
+        // 可排序表头格的点击要整格生效。UITextView 可选中、会参与手势竞争，把它从触摸链里
+        // 摘出去，点击才稳定落到本行上。代价是该列表头文字不可选、链接点不了——排序列的
+        // 表头是标签而非内容，这个取舍只影响显式配置为可排序的列
         view.isUserInteractionEnabled = false
       }
       addSubview(view)
@@ -121,11 +111,52 @@ final class InkTableRowView: UIView {
     fatalError("init(coder:) has not been implemented")
   }
 
+  override var intrinsicContentSize: CGSize {
+    if cachedHeight == nil {
+      cachedHeight = computeHeight()
+    }
+    return CGSize(width: UIView.noIntrinsicMetric, height: cachedHeight ?? 0)
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    updateSeparators()
+    guard !columnWidths.isEmpty else { return }
+    let height = contentHeight
+    var x: CGFloat = 0
+    for (index, cell) in cells.enumerated() {
+      var width = index < columnWidths.count ? columnWidths[index] : 0
+      // 末列吃掉行宽与列宽之和的差额：scroll 模式下容器被要求"不小于可视宽"，窄表会被
+      // 拉宽，不补则末列右侧与表格右框之间露缝。只会变宽不会变窄，不影响已算好的行高
+      if index == cells.count - 1 {
+        width = max(width, bounds.width - x)
+      }
+      cell.frame = CGRect(x: x, y: 0, width: width, height: height)
+      // 箭头贴该列右边缘。摆在这里而不是 cell 内部：cell 是 TextView，往里塞子视图会被
+      // 它的文字布局影响
+      if let arrow = sortArrows[index] {
+        let size = arrow.intrinsicContentSize
+        arrow.frame = CGRect(
+          x: x + width - config.horizontalPadding - size.width,
+          y: sortArrowTop(forHeight: size.height),
+          width: size.width,
+          height: size.height
+        )
+      }
+      x += width
+    }
+  }
+}
+
+// MARK: - 单元格内边距与排序箭头
+
+extension InkTableRowView {
+
   /// 单元格内边距。
   ///
-  /// 可排序的表头格右侧要多让出箭头的宽度——文字区真正排除箭头区，长标题会折行
-  /// 而不是钻到箭头底下。测宽侧用同一个加码（见 `measureColumnContentWidths` 的
-  /// `sortableColumns`），两边不一致就会把表头文字挤到换行
+  /// 可排序的表头格右侧要多让出箭头的宽度——文字区真正排除箭头区，长标题会折行而不是
+  /// 钻到箭头底下。测宽侧用同一个加码（见 ``InkTableColumnLayout`` 的 `sortableColumns`），
+  /// 两边不一致就会把表头文字挤到换行
   private func cellInset(forColumn index: Int) -> UIEdgeInsets {
     var right = config.horizontalPadding
     if sorting?.sortableColumns.contains(index) == true {
@@ -163,9 +194,8 @@ final class InkTableRowView: UIView {
 
   /// 按点击横坐标反查列下标，再回调给调用方。
   ///
-  /// 命中用 `layoutSubviews` 已摆好的 `cells[].frame`（末列拉宽那一口径已包含在内），
-  /// 只比横坐标、不限纵向，整格可点。tap 永远发生在布局之后，frame 是权威值，不再
-  /// 另算一遍列的 x 范围——摆 frame 与命中两处由此不会漂移
+  /// 命中用 `layoutSubviews` 已摆好的 `cells[].frame`（含末列拉宽那一口径），只比横坐标、
+  /// 不限纵向，整格可点。摆 frame 与命中读同一组 frame，两处不会漂移
   @objc private func headerTapped(_ gesture: UITapGestureRecognizer) {
     guard let sorting, sorting.isInteractive else { return }
     let x = gesture.location(in: self).x
@@ -176,12 +206,35 @@ final class InkTableRowView: UIView {
     }
   }
 
-  // MARK: - 列宽
+  /// 箭头的纵向起点：与表头文字的**墨迹**居中对齐，不是与行盒居中对齐。
+  ///
+  /// 两者不是一回事。`config.lineHeight` 比字体自然行高高一截，TextKit 把这段差额垫在
+  /// 文字上方——基线落在行盒内偏下处，而非行盒中线，按行盒居中摆的箭头因此比文字高一截。
+  ///
+  /// 取基线实测值，再按 ascender / descender 反推字形的垂直范围（中文字形大致占满这一段）
+  /// 取其中线。字号、行高、内边距变了都能自洽，不写死偏移量。取不到字体或基线时退回行盒居中
+  private func sortArrowTop(forHeight height: CGFloat) -> CGFloat {
+    let fallback = (contentHeight - height) / 2
+    guard let cell = rendered.first(where: { $0.attributedText.length > 0 }),
+          let font = cell.attributedText
+            .attribute(.font, at: 0, effectiveRange: nil) as? UIFont,
+          let baselineInLine = InkTableTextMetrics
+            .firstBaselineOffset(of: cell.attributedText)
+    else { return fallback }
+
+    let baseline = config.verticalPadding + baselineInLine
+    let inkCenter = baseline - (font.ascender + font.descender) / 2
+    return inkCenter - height / 2
+  }
+}
+
+// MARK: - 列宽与行高
+
+extension InkTableRowView {
 
   /// 换一组列宽。**所有行必须用同一组**，否则表头与数据行对不齐。
   ///
-  /// 流式表追加新行时若某列变宽，已渲染的行全部走这里同步——手动 frame 下这是一次
-  /// 纯赋值，不像约束那样要拆了重建
+  /// 手动 frame 下换列宽是一次纯赋值；流式表追加新行撑宽某列时，已渲染的行全部走这里同步。
   func updateColumnWidths(_ widths: [CGFloat]) {
     guard widths != columnWidths else { return }
     columnWidths = widths
@@ -190,8 +243,6 @@ final class InkTableRowView: UIView {
     // 列间线位置随列宽变，由 layoutSubviews 一并更新
     setNeedsLayout()
   }
-
-  // MARK: - 高度
 
   /// 行高 = 各格文字高度的最大值 + 上下内边距 + 底边分隔线。
   ///
@@ -228,70 +279,11 @@ final class InkTableRowView: UIView {
   private var contentHeight: CGFloat {
     max(bounds.height - config.separatorThickness, 0)
   }
+}
 
-  override var intrinsicContentSize: CGSize {
-    if cachedHeight == nil {
-      cachedHeight = computeHeight()
-    }
-    return CGSize(width: UIView.noIntrinsicMetric, height: cachedHeight ?? 0)
-  }
+// MARK: - 分隔线
 
-  // MARK: - 布局
-
-  override func layoutSubviews() {
-    super.layoutSubviews()
-    updateSeparators()
-    guard !columnWidths.isEmpty else { return }
-    let height = contentHeight
-    var x: CGFloat = 0
-    for (index, cell) in cells.enumerated() {
-      var width = index < columnWidths.count ? columnWidths[index] : 0
-      // 末列吃掉行宽与列宽之和的差额。
-      //
-      // 原先末格靠 trailing 约束撑满，手动摆就得自己补：scroll 模式下容器被要求
-      // "不小于滚动视图可视宽"，窄表会被拉宽，不补的话末列右边会空出一块、表格右框
-      // 与内容之间露出缝。只会变宽不会变窄，所以不影响已算好的行高
-      if index == cells.count - 1 {
-        width = max(width, bounds.width - x)
-      }
-      cell.frame = CGRect(x: x, y: 0, width: width, height: height)
-      // 箭头贴该列右边缘。摆在这里而不是 cell 内部：cell 是 TextView，
-      // 往里塞子视图会被它的文字布局影响
-      if let arrow = sortArrows[index] {
-        let size = arrow.intrinsicContentSize
-        arrow.frame = CGRect(
-          x: x + width - config.horizontalPadding - size.width,
-          y: sortArrowTop(forHeight: size.height),
-          width: size.width,
-          height: size.height
-        )
-      }
-      x += width
-    }
-  }
-
-  /// 箭头的纵向起点：与表头文字的**墨迹**居中对齐，不是与行盒居中对齐。
-  ///
-  /// 两者不是一回事。`config.lineHeight` 比字体自然行高高一截，TextKit 把这段差额垫在
-  /// 文字上方——基线落在行盒内偏下处，而非行盒中线。按行盒居中摆的箭头因此比文字高一截。
-  ///
-  /// 取基线实测值，再按 ascender / descender 反推字形的垂直范围（中文字形大致占满这一段）
-  /// 取其中线。字号、行高、内边距变了都能自洽，不写死偏移量。取不到字体或基线时退回行盒居中
-  private func sortArrowTop(forHeight height: CGFloat) -> CGFloat {
-    let fallback = (contentHeight - height) / 2
-    guard let cell = rendered.first(where: { $0.attributedText.length > 0 }),
-          let font = cell.attributedText
-            .attribute(.font, at: 0, effectiveRange: nil) as? UIFont,
-          let baselineInLine = InkTableTextMetrics
-            .firstBaselineOffset(of: cell.attributedText)
-    else { return fallback }
-
-    let baseline = config.verticalPadding + baselineInLine
-    let inkCenter = baseline - (font.ascender + font.descender) / 2
-    return inkCenter - height / 2
-  }
-
-  // MARK: - 分隔线
+extension InkTableRowView {
 
   /// 底边线 + 列间线合成一条 path 交给 `separatorLayer`。
   private func updateSeparators() {
@@ -308,8 +300,8 @@ final class InkTableRowView: UIView {
         path.addRect(CGRect(x: x, y: 0, width: thickness, height: contentHeight))
       }
     }
-    // 关掉隐式动画：本方法在 layoutSubviews 里调，而布局可能发生在动画块中
-    // （流式表追加行就会）。图层属性默认跟随动画上下文，不关的话分隔线会从旧位置滑过来
+    // 关掉隐式动画：本方法在 layoutSubviews 里调，而布局可能发生在动画块中（流式表追加行
+    // 就会）。图层属性默认跟随动画上下文，不关的话分隔线会从旧位置滑过来
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     separatorLayer.frame = bounds
@@ -317,3 +309,4 @@ final class InkTableRowView: UIView {
     CATransaction.commit()
   }
 }
+

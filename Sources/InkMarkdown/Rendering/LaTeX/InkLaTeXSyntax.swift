@@ -1,5 +1,8 @@
 import Foundation
 
+// LaTeX 分隔符的识别层：分隔符与表达式模型、可分类错误，以及扫描源文本切出表达式的 InkLaTeXSyntax。
+// 只做定界符识别，不触碰现有 Markdown 解析器。
+
 /// Markdown 中可识别的 LaTeX 分隔符。
 public enum InkLaTeXDelimiter: String, Hashable, Sendable {
   /// `$...$`

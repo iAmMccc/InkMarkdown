@@ -1,6 +1,9 @@
 import UIKit
 import Markdown
 
+// Markdown → NSAttributedString 的 UIKit 渲染通道，含公开入口与内部递归实现。
+// 对外是 InkAttributedRenderer 的纯静态方法；实际渲染由私有 InkRenderer 沿 AST 下传上下文完成。
+
 /// Markdown → NSAttributedString 渲染器（UIKit 通道）。
 ///
 /// 核心设计原则：
@@ -175,12 +178,14 @@ public struct InkAttributedRenderer {
 
 // MARK: - 常量
 
+/// 渲染过程共用的固定常量。
 enum InkRenderConstants {
   static let blockSeparator = "\n"
 }
 
 // MARK: - Renderer（context 下传递归）
 
+/// 实例化的递归渲染器：持有 configuration 及解包的 appearance，沿 AST 向下传递 InkTextContext 生成 run。
 private struct InkRenderer {
 
   let configuration: InkConfiguration

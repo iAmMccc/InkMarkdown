@@ -1,12 +1,10 @@
-//
-//  InkMarkdownRenderSession.swift
-//  InkMarkdownSwiftUI
-//
-
 @_spi(InkMarkdown) import InkMarkdown
 import Combine
 import Foundation
 import UIKit
+
+// 单条流式 Markdown 的会话状态机：接收 delta、结束、取消、重置，并在显示追赶后提升为终态块。
+// 持有从流式到终态共享的唯一 InkConfiguration 快照与 presentation continuity context。
 
 /// 流式 Markdown 渲染会话管理类。
 ///
@@ -150,6 +148,11 @@ public final class InkMarkdownRenderSession: ObservableObject {
     self.renderer = InkStreamRenderer(configuration: configuration, sourceLimit: sourceLimit)
     setupCallbacks()
   }
+}
+
+// MARK: - 配置与环境更新
+
+extension InkMarkdownRenderSession {
 
   /// 使用最新 trait 快照重渲染当前会话。
   ///
@@ -211,7 +214,11 @@ public final class InkMarkdownRenderSession: ObservableObject {
     }
   }
 
-  // MARK: - Public API
+}
+
+// MARK: - Public API
+
+extension InkMarkdownRenderSession {
 
   /// 追加接收到的 Markdown 文本分片。
   ///
@@ -273,7 +280,11 @@ public final class InkMarkdownRenderSession: ObservableObject {
     flushDisplayUpdateIfNeeded()
   }
 
-  // MARK: - Internal Helpers for Coordinator
+}
+
+// MARK: - Internal Helpers for Coordinator
+
+extension InkMarkdownRenderSession {
 
   /// 仅活跃的流式显示阶段需要 adapter-owned remainder attachment。
   var requiresStreamingTextAttachment: Bool {
@@ -366,7 +377,11 @@ public final class InkMarkdownRenderSession: ObservableObject {
     }
   }
 
-  // MARK: - Private Helpers
+}
+
+// MARK: - Private Helpers
+
+extension InkMarkdownRenderSession {
 
   private func applyStreamingScannerUpdate(
     _ update: InkThoughtScanner.StreamingScanner.Update
@@ -488,6 +503,7 @@ struct InkSessionPresentationBindingGrant: Equatable {
   }
 }
 
+/// 当前呈现绑定的一条记录：grant 令牌、弱持有的 owner 与 textView、以及刷新 observer。
 @MainActor
 private final class PresentationBindingRecord {
   let grant: InkSessionPresentationBindingGrant

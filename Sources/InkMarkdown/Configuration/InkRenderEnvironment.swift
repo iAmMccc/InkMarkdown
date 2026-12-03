@@ -1,5 +1,8 @@
 import UIKit
 
+// 渲染环境的 trait 快照值类型：把外观风格与 Dynamic Type 档位打包成 Sendable 值，
+// 让后台解析队列据此重建 UITraitCollection、解析动态色，而不必在主 actor 上读 UIKit。
+
 /// 主线程捕获、后台解析可安全消费的 trait 快照。
 ///
 /// 流式渲染在 ``InkStreamRenderer`` 的公开 API（主线程）上捕获当前

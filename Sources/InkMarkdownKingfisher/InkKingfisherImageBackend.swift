@@ -2,6 +2,9 @@ import UIKit
 import Kingfisher
 import InkMarkdown
 
+// InkImageBackend 的 Kingfisher 实现：内存/磁盘缓存、同键请求合并、并发额度调度，以及按来源
+// scheme（网络/文件/data/asset/生成图）分流的图片生产与下采样。多个呈现可共享同一实例。
+
 /// 基于 Kingfisher 下载和缓存的完整图片管理后端。多个呈现可共享同一实例。
 @MainActor
 public final class InkKingfisherImageBackend: InkImageBackend {
@@ -57,6 +60,11 @@ public final class InkKingfisherImageBackend: InkImageBackend {
     cache.memoryStorage.config.countLimit = configuration.memoryCount
     cache.diskStorage.config.sizeLimit = configuration.diskBytes
   }
+}
+
+// MARK: - 内存缓存查询
+
+extension InkKingfisherImageBackend {
 
   /// 同步内存查询；不会执行磁盘或网络操作。
   public func cachedImage(for request: InkImageRequest) -> UIImage? {
@@ -67,6 +75,11 @@ public final class InkKingfisherImageBackend: InkImageBackend {
     // 旧 Asset 条目已在首次解码时丢失 scale；仅隔离此来源，不废弃其他图片缓存。
     request.source.scheme == .asset ? "asset-scale-v1:" + request.cacheKey : request.cacheKey
   }
+}
+
+// MARK: - 请求合并与并发调度
+
+extension InkKingfisherImageBackend {
 
   /// 获取图片，合并同键请求；取消只移除当前调用，最后一个调用取消后停止底层任务。
   public func image(for request: InkImageRequest) async throws -> UIImage {
@@ -150,12 +163,22 @@ public final class InkKingfisherImageBackend: InkImageBackend {
     }
     for waiter in entry.waiters.values { waiter.resume(with: result) }
   }
+}
+
+// MARK: - 缓存清理
+
+extension InkKingfisherImageBackend {
 
   /// 清除此后端的内存缓存；核心在配置切换时不会调用。
   public func clearMemoryCache() { cache.clearMemoryCache() }
 
   /// 清除此后端的磁盘缓存，完成后返回。
   public func clearDiskCache() async { await cache.clearDiskCache() }
+}
+
+// MARK: - 图片生产与下采样
+
+extension InkKingfisherImageBackend {
 
   nonisolated private static func produce(_ request: InkImageRequest, maxPixelSize: Int,
                                           sessionConfiguration: URLSessionConfiguration) async throws -> UIImage {

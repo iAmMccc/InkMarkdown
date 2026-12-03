@@ -1,5 +1,8 @@
 import UIKit
 
+// 呈现层对图片 Store 的一次观察生命周期：管 generation 作废、订阅安装顺序、过期结果抑制与一次终结。
+// InkImagePresentationLoadAsync 在其上包一层 async 等待，供需要 await 结果的调用方用。
+
 /// 单个呈现所有者对 ``InkImageStore`` 的一次观察生命周期。
 ///
 /// 不拥有缓存/预算，不设置默认 Store；由调用方注入 Store 与 loader。

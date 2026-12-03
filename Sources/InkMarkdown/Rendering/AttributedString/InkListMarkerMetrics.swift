@@ -1,6 +1,9 @@
 import UIKit
 import CoreText
 
+// 列表 marker 的宽度度量：有序编号的等宽数字字体、缩进基准、单 marker 实测宽。
+// 由 InkAttributedRenderer 渲染列表时取用，核心约束是流式渲染全程缩进不漂移。
+
 /// 列表 marker 的度量中心。
 ///
 /// ## 契约：流式稳定
@@ -8,7 +11,7 @@ import CoreText
 /// 同一个列表在流式渲染的**任意阶段**算出的缩进基准必须一致，已渲染项的位置
 /// 不被后到的项追溯修改。
 ///
-/// 这是本类型存在的唯一理由。此前 `renderList` 取所有**实际** marker 宽度的最大值：
+/// 这是本类型存在的唯一理由。朴素做法是取所有**实际** marker 宽度的最大值：
 ///
 /// ```swift
 /// let markerWidth = markers.map { ceil($0.size(...).width) }.max() ?? 0  // ← 随项数增长

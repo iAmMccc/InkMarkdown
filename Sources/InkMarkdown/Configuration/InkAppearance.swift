@@ -1,5 +1,8 @@
 import UIKit
 
+// InkMarkdown 的全局样式配置：按 Markdown 语法元素（正文/标题/引用/列表/代码/表格等）分类的一组值类型。
+// 含可变全局单例 `shared` 与 Dynamic Type 缩放工具；渲染层经 InkConfiguration 读取这些值决定字号、颜色与间距。
+
 /// 0.0.1 的复制反馈闭包允许捕获普通 UIKit/service 引用。
 private struct InkCopyFeedbackStorage: @unchecked Sendable {
   var handler: ((UIView) -> Void)?
@@ -195,7 +198,7 @@ public extension InkAppearance {
     public var barWidth: CGFloat = 3
     /// 左侧竖线颜色。
     ///
-    /// 与表格分割线同口径。原来是 `#666666` 配 10% 透明度的静态色，深色模式下几乎不可见。
+    /// 与表格分割线同口径，随深色模式自适应。
     public var barColor: UIColor = .separator
 
     /// 创建默认引用块样式。
@@ -365,7 +368,7 @@ public extension InkAppearance {
     public var lineThickness: CGFloat = 1
     /// 分割线颜色。
     ///
-    /// 与表格分割线同口径。原来是 `#212121` 配 10% 透明度的静态色，深色模式下几乎不可见。
+    /// 与表格分割线同口径，随深色模式自适应。
     public var color: UIColor = .separator
     /// 分割线下方间距。
     public var spacingAfter: CGFloat = 24

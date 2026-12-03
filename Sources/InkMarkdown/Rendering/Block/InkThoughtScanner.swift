@@ -1,9 +1,8 @@
-//
-//  InkThoughtScanner.swift
-//  InkMarkdown
-//
-
 import Foundation
+
+// 思考标签 <think>/<thought> 的语法 SSOT：精确匹配开闭标签、保全闭标签后的尾随正文、
+// 识别流式中途态。难点在 code span（含跨行）能遮蔽伪标签，流式还要求把未配对 backtick
+// 视作不稳定前缀，避免后续分片补齐 code span 后撤回已发布的正文。
 
 /// 思考过程（`<think>` / `<thought>`）语法扫描器（SSOT）。
 ///

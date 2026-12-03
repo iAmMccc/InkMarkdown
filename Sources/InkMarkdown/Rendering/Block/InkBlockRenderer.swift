@@ -1,6 +1,9 @@
 import UIKit
 import Markdown
 
+// Block 路由入口：把 Markdown 源码解析成 AST，按已注册 handler 的顺序切成自定义块，
+// 命不中的节点累积进富文本兜底块。流式续接共用同一条预处理过的 source 路径。
+
 /// Block 路由渲染器：把 Markup 树拆成若干 `InkRenderableBlock`。
 ///
 /// 按 `InkConfiguration.blockHandlers` 注册顺序匹配 Markup 节点类型：

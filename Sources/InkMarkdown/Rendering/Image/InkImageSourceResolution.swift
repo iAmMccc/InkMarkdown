@@ -1,5 +1,8 @@
 import Foundation
 
+// Markdown 图片地址 → ImageSource 的解析入口，行内与块级通道共用。
+// 带 scheme 的按原样分类，无 scheme 的相对地址只有在给了 baseURL 时才解析。
+
 /// Markdown 图片 source → ``ImageSource`` 的统一解析入口（行内与块级通道共用）。
 ///
 /// 解析规则（ADR-006 相对 URL 契约）：

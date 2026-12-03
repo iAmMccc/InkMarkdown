@@ -1,10 +1,8 @@
-//
-//  InkStreamingPresentationHost.swift
-//  InkMarkdownSwiftUI
-//
-
 @_spi(InkMarkdown) import InkMarkdown
 import UIKit
+
+// 流式呈现宿主：集中 Session/container 接管、snapshot 应用、环境暂存与有序释放。
+// 同文件还放了静态 / 流式共用的默认链接配置解析 InkMarkdownSwiftUILinkConfiguration。
 
 /// 稳定语义身份的默认链接配置解析；静态与流式路径共用，避免每次生成新 identity。
 enum InkMarkdownSwiftUILinkConfiguration {
@@ -44,6 +42,11 @@ final class InkStreamingPresentationHost {
   private var isReconciling = false
   private var hostGeneration = UUID()
   private var isReleasing = false
+}
+
+// MARK: - 接管与释放
+
+extension InkStreamingPresentationHost {
 
   /// - Returns: 本次是否成功应用呈现（不等于会话结束）。
   @discardableResult
@@ -157,6 +160,11 @@ final class InkStreamingPresentationHost {
     }
     isReleasing = false
   }
+}
+
+// MARK: - 协调与候选
+
+extension InkStreamingPresentationHost {
 
   @discardableResult
   private func reconcile(
@@ -249,6 +257,11 @@ final class InkStreamingPresentationHost {
     }
     return streamingCandidates
   }
+}
+
+// MARK: - 会话绑定与环境应用
+
+extension InkStreamingPresentationHost {
 
   private func installSessionBinding(for session: InkMarkdownRenderSession) {
     let observer: () -> Void = { [weak self, weak session] in
@@ -341,6 +354,11 @@ final class InkStreamingPresentationHost {
       session?.notifyHostPresentationSizeChanged()
     }
   }
+}
+
+// MARK: - 绑定与文本视图的释放和复用
+
+extension InkStreamingPresentationHost {
 
   private func releaseBindingKeepingSession() {
     if let grant = bindingGrant, let session {

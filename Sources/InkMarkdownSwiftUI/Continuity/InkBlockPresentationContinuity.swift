@@ -1,11 +1,9 @@
-//
-//  InkBlockPresentationContinuity.swift
-//  InkMarkdownSwiftUI
-//
-
 import os.log
 import UIKit
 @_spi(InkMarkdown) import InkMarkdown
+
+// 单一呈现周期内 block 生命线的持久状态与 reconciliation 引擎：把语义 candidate 与既有 UIKit
+// 视图对齐，产出可 begin/complete/abort 的 apply plan，并托管 Thought 折叠等 presentation state。
 
 #if DEBUG
 private let inkBlockPresentationContinuityLog = OSLog(
@@ -193,6 +191,8 @@ final class InkBlockPresentationAttachmentToken {
   }
 }
 
+/// 一次 reconciliation 产出的可执行计划：有序 entry、UIKit 操作序列与测量失效信息，
+/// 由 container 以 begin → 执行 → complete（或 abort）的两段式提交。
 @MainActor
 final class InkBlockPresentationApplyPlan {
 

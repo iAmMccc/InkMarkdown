@@ -1,10 +1,8 @@
-//
-//  InkStreamingRemainderBlock.swift
-//  InkMarkdownSwiftUI
-//
-
 @_spi(InkMarkdown) import InkMarkdown
 import UIKit
+
+// 把 renderer 已绑定的 UITextView 包成 adapter-only 的呈现候选，交给 continuity 统一调度。
+// 稳定 identity 由 render session 以 adapter evidence 形式提供，本类型不自造 core identity。
 
 /// 把 renderer 已绑定的 `UITextView` 表达为 adapter-only presentation candidate。
 ///

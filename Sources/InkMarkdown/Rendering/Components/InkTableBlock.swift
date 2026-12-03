@@ -1,6 +1,9 @@
 import UIKit
 import Markdown
 
+// 表格的数据模型 Block：由 Markdown Table 或调用方数据构造，负责产出/复用 InkTableBlockView。
+// 持有表头、行、对齐、布局模式、排序与渲染配置，是表格视图的唯一数据来源。
+
 /// 表格布局策略
 public enum InkTableLayoutMode: Sendable, Equatable {
   /// 固定宽度，内容换行（适合列少、内容长的场景）
@@ -75,6 +78,11 @@ public struct InkTableBlock: InkRenderableBlock, InkReusableBlock {
     self.headerSources = headerSources
     self.rowSources = rowSources
   }
+}
+
+// MARK: - InkRenderableBlock / InkReusableBlock
+
+extension InkTableBlock {
 
   @MainActor public func makeView() -> UIView {
     InkTableBlockView(

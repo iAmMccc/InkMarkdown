@@ -1,5 +1,8 @@
 import UIKit
 
+// 块级图片通道：独占成行的图片渲染成一个 UIView，并实现 InkRenderableBlock / InkReusableBlock。
+// 绑定容器宽度后向 InkImageStore 解析，Store 观察与过期抑制交给 InkImagePresentationLoad；须在主线程使用。
+
 /// 块级图片通道：独占成行的图片以 `UIView` 渲染，并符合 ``InkRenderableBlock``。
 ///
 /// 通过 ``configure(containerWidth:loader:)`` 绑定容器宽度后向 ``InkImageStore`` 解析；
@@ -7,7 +10,7 @@ import UIKit
 ///
 /// 须在主线程使用：内部依赖 ``InkImageStore``（``@MainActor``）。
 ///
-/// - Note: v0.0.1 起即为 ``UIView`` 子类；``makeView()`` 返回 `self` 供 adapter 挂载。
+/// - Note: 本身即为 ``UIView`` 子类；``makeView()`` 返回 `self` 供 adapter 挂载。
 public final class InkImageBlock: UIView, InkRenderableBlock, InkReusableBlock {
   /// 图片源（URL、Bundle、generated 等）。
   public private(set) var source: ImageSource
@@ -75,6 +78,77 @@ public final class InkImageBlock: UIView, InkRenderableBlock, InkReusableBlock {
     fatalError("init(coder:) has not been implemented")
   }
 
+  public override func layoutSubviews() {
+    super.layoutSubviews()
+    guard bounds.width > 0 else { return }
+
+    imageView.frame = bounds
+    if let failure = failureContentView {
+      failure.frame = bounds
+    }
+
+    // D3：SSE 复用宿主时容器宽度会变；错宽下栅格化的位图被拉伸会糊化，允许按新宽度重配。
+    if isConfigured, abs(bounds.width - configuredMaxWidth) > 1 {
+      isConfigured = false
+    }
+    if !isConfigured {
+      configureIfNeeded()
+    }
+  }
+
+  public override func sizeThatFits(_ size: CGSize) -> CGSize {
+    let width = size.width > 0 ? size.width : resolvedMaxWidth()
+    if failureContentView != nil {
+      let height = cachedFailureContentHeight > 0 ? cachedFailureContentHeight : measuredFailureContentHeight(maxWidth: width)
+      return CGSize(width: width, height: height)
+    }
+    if let img = imageView.image {
+      let desiredWidth = min(width, rendering.sizing.maxBlockImageWidth ?? img.size.width)
+      let fitSize = fitted(
+        img.size,
+        maxWidth: max(width, 1),
+        upscales: rendering.sizing.upscalesSmallImages,
+        minPlaceholder: rendering.placeholderHeight,
+        maxHeight: rendering.sizing.maxImageHeight
+      )
+      return CGSize(width: desiredWidth, height: fitSize.height)
+    }
+    if isShowingLoadingPlaceholder {
+      return CGSize(width: width, height: rendering.placeholderHeight)
+    }
+    return CGSize(width: width, height: rendering.placeholderHeight)
+  }
+
+  public override var intrinsicContentSize: CGSize {
+    if failureContentView != nil {
+      let maxWidth = resolvedMaxWidth()
+      if maxWidth > 0, cachedFailureContentHeight > 0 {
+        return CGSize(width: UIView.noIntrinsicMetric, height: cachedFailureContentHeight)
+      }
+    }
+    if let img = imageView.image {
+      let desiredWidth = rendering.sizing.maxBlockImageWidth ?? img.size.width
+      let actualWidth = bounds.width > 0 ? bounds.width : desiredWidth
+      let fitSize = fitted(
+        img.size,
+        maxWidth: max(actualWidth, 1),
+        upscales: rendering.sizing.upscalesSmallImages,
+        minPlaceholder: rendering.placeholderHeight,
+        maxHeight: rendering.sizing.maxImageHeight
+      )
+      return CGSize(width: desiredWidth, height: fitSize.height)
+    }
+    if isShowingLoadingPlaceholder {
+      return CGSize(width: UIView.noIntrinsicMetric, height: rendering.placeholderHeight)
+    }
+    return CGSize(width: UIView.noIntrinsicMetric, height: rendering.placeholderHeight)
+  }
+}
+
+// MARK: - 渲染契约（InkRenderableBlock / InkReusableBlock）
+
+extension InkImageBlock {
+
   @MainActor
   public func makeView() -> UIView {
     setNeedsLayout()
@@ -117,6 +191,26 @@ public final class InkImageBlock: UIView, InkRenderableBlock, InkReusableBlock {
     return source == previous.source
       && rendering == previous.rendering
   }
+
+  /// 取消订阅并重置为占位态，供列表复用。
+  @MainActor
+  public func prepareForReuse() {
+    presentationLoad.cancel()
+    isConfigured = false
+    configuredMaxWidth = 0
+    imageView.image = nil
+    imageView.isHidden = true
+    clearFailureContent()
+    isShowingLoadingPlaceholder = false
+    placeholderView.isHidden = true
+    lastReservedHeight = -1
+    invalidateIntrinsicContentSize()
+  }
+}
+
+// MARK: - 视图装配与点击
+
+extension InkImageBlock {
 
   private func setupViews() {
     imageView.contentMode = .scaleAspectFit
@@ -175,24 +269,11 @@ public final class InkImageBlock: UIView, InkRenderableBlock, InkReusableBlock {
       break
     }
   }
+}
 
-  public override func layoutSubviews() {
-    super.layoutSubviews()
-    guard bounds.width > 0 else { return }
+// MARK: - 配置与解析
 
-    imageView.frame = bounds
-    if let failure = failureContentView {
-      failure.frame = bounds
-    }
-
-    // D3：SSE 复用宿主时容器宽度会变；错宽下栅格化的位图被拉伸会糊化，允许按新宽度重配。
-    if isConfigured, abs(bounds.width - configuredMaxWidth) > 1 {
-      isConfigured = false
-    }
-    if !isConfigured {
-      configureIfNeeded()
-    }
-  }
+extension InkImageBlock {
 
   @MainActor
   private func configureIfNeeded() {
@@ -243,6 +324,11 @@ public final class InkImageBlock: UIView, InkRenderableBlock, InkReusableBlock {
       }
     )
   }
+}
+
+// MARK: - 呈现状态切换
+
+extension InkImageBlock {
 
   @MainActor
   private func showImage(_ img: UIImage, maxWidth: CGFloat) {
@@ -289,6 +375,11 @@ public final class InkImageBlock: UIView, InkRenderableBlock, InkReusableBlock {
     if bounds.width > 0 { return bounds.width }
     return max(rendering.sizing.maxBlockImageWidth ?? 0, 1)
   }
+}
+
+// MARK: - 失败兜底内容
+
+extension InkImageBlock {
 
   private func clearFailureContent() {
     failureContentView?.removeFromSuperview()
@@ -361,69 +452,6 @@ public final class InkImageBlock: UIView, InkRenderableBlock, InkReusableBlock {
 
   private func updateFrameForFailureContent(maxWidth: CGFloat) {
     relayoutFailureContent(maxWidth: maxWidth)
-  }
-
-  public override func sizeThatFits(_ size: CGSize) -> CGSize {
-    let width = size.width > 0 ? size.width : resolvedMaxWidth()
-    if failureContentView != nil {
-      let height = cachedFailureContentHeight > 0 ? cachedFailureContentHeight : measuredFailureContentHeight(maxWidth: width)
-      return CGSize(width: width, height: height)
-    }
-    if let img = imageView.image {
-      let desiredWidth = min(width, rendering.sizing.maxBlockImageWidth ?? img.size.width)
-      let fitSize = fitted(
-        img.size,
-        maxWidth: max(width, 1),
-        upscales: rendering.sizing.upscalesSmallImages,
-        minPlaceholder: rendering.placeholderHeight,
-        maxHeight: rendering.sizing.maxImageHeight
-      )
-      return CGSize(width: desiredWidth, height: fitSize.height)
-    }
-    if isShowingLoadingPlaceholder {
-      return CGSize(width: width, height: rendering.placeholderHeight)
-    }
-    return CGSize(width: width, height: rendering.placeholderHeight)
-  }
-
-  public override var intrinsicContentSize: CGSize {
-    if failureContentView != nil {
-      let maxWidth = resolvedMaxWidth()
-      if maxWidth > 0, cachedFailureContentHeight > 0 {
-        return CGSize(width: UIView.noIntrinsicMetric, height: cachedFailureContentHeight)
-      }
-    }
-    if let img = imageView.image {
-      let desiredWidth = rendering.sizing.maxBlockImageWidth ?? img.size.width
-      let actualWidth = bounds.width > 0 ? bounds.width : desiredWidth
-      let fitSize = fitted(
-        img.size,
-        maxWidth: max(actualWidth, 1),
-        upscales: rendering.sizing.upscalesSmallImages,
-        minPlaceholder: rendering.placeholderHeight,
-        maxHeight: rendering.sizing.maxImageHeight
-      )
-      return CGSize(width: desiredWidth, height: fitSize.height)
-    }
-    if isShowingLoadingPlaceholder {
-      return CGSize(width: UIView.noIntrinsicMetric, height: rendering.placeholderHeight)
-    }
-    return CGSize(width: UIView.noIntrinsicMetric, height: rendering.placeholderHeight)
-  }
-
-  /// 取消订阅并重置为占位态，供列表复用。
-  @MainActor
-  public func prepareForReuse() {
-    presentationLoad.cancel()
-    isConfigured = false
-    configuredMaxWidth = 0
-    imageView.image = nil
-    imageView.isHidden = true
-    clearFailureContent()
-    isShowingLoadingPlaceholder = false
-    placeholderView.isHidden = true
-    lastReservedHeight = -1
-    invalidateIntrinsicContentSize()
   }
 }
 

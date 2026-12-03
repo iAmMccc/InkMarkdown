@@ -1,6 +1,9 @@
 import UIKit
 import Markdown
 
+// Block 路由的扩展点：InkBlockHandler 协议（含把单节点消费收敛到默认实现的 extension），
+// 以及核心库内置的代码块、分割线、表格三个 handler。
+
 /// 块级路由处理器：判断一个 Markup 节点是否需要独立渲染为 UIView。
 ///
 /// 核心库内置默认注册（CodeBlock → InkCodeBlock, Table → InkTableBlock），

@@ -1,8 +1,10 @@
 import UIKit
 import Markdown
 
-// MARK: - 表格视图（内部实现，静态一次性渲染）
+// 表格的静态视图（内部实现）：一次性接纳全部数据、测列宽、建行并摆进 UIStackView。
+// wrap 模式套圆角容器，scroll 模式外加横向 UIScrollView；每行是一个 InkTableRowView。
 
+/// 静态表格视图：数据一次接纳，按容器宽测列宽后建行，支持 wrap/scroll 两种布局与长按复制。
 final class InkTableBlockView: UIView {
 
   private var presentation: InkTablePresentation
@@ -49,39 +51,6 @@ final class InkTableBlockView: UIView {
   @available(*, unavailable)
   required init?(coder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
-  }
-
-  func apply(
-    headerSources: [InkTableCellSource],
-    rowSources: [[InkTableCellSource]],
-    alignments: [Table.ColumnAlignment?],
-    layoutMode: InkTableLayoutMode,
-    config: InkAppearance.Table,
-    configuration: InkConfiguration,
-    sorting: InkTableSorting? = nil
-  ) {
-    self.layoutMode = layoutMode
-    self.config = config
-    self.configuration = configuration
-    self.sorting = sorting
-    presentation = InkTablePresentation(
-      layoutMode: layoutMode,
-      config: config,
-      configuration: configuration
-    )
-    presentation.sortableColumns = sorting?.sortableColumns ?? []
-    lastMeasuredContentWidth = 0
-    contentRoot?.removeFromSuperview()
-    contentRoot = nil
-    contentStack = nil
-    scrollContentWidthConstraint = nil
-    if let copyGestureRecognizer {
-      removeGestureRecognizer(copyGestureRecognizer)
-      self.copyGestureRecognizer = nil
-    }
-    accept(headerSources: headerSources, rowSources: rowSources, alignments: alignments)
-    setup()
-    invalidateIntrinsicContentSize()
   }
 
   override func layoutSubviews() {
@@ -137,8 +106,44 @@ final class InkTableBlockView: UIView {
   override var intrinsicContentSize: CGSize {
     sizeThatFits(CGSize(width: bounds.width > 0 ? bounds.width : UIView.noIntrinsicMetric, height: .greatestFiniteMagnitude))
   }
+}
 
-  // MARK: - Setup
+// MARK: - 内容接纳与重建
+
+extension InkTableBlockView {
+
+  func apply(
+    headerSources: [InkTableCellSource],
+    rowSources: [[InkTableCellSource]],
+    alignments: [Table.ColumnAlignment?],
+    layoutMode: InkTableLayoutMode,
+    config: InkAppearance.Table,
+    configuration: InkConfiguration,
+    sorting: InkTableSorting? = nil
+  ) {
+    self.layoutMode = layoutMode
+    self.config = config
+    self.configuration = configuration
+    self.sorting = sorting
+    presentation = InkTablePresentation(
+      layoutMode: layoutMode,
+      config: config,
+      configuration: configuration
+    )
+    presentation.sortableColumns = sorting?.sortableColumns ?? []
+    lastMeasuredContentWidth = 0
+    contentRoot?.removeFromSuperview()
+    contentRoot = nil
+    contentStack = nil
+    scrollContentWidthConstraint = nil
+    if let copyGestureRecognizer {
+      removeGestureRecognizer(copyGestureRecognizer)
+      self.copyGestureRecognizer = nil
+    }
+    accept(headerSources: headerSources, rowSources: rowSources, alignments: alignments)
+    setup()
+    invalidateIntrinsicContentSize()
+  }
 
   private func rebuildLayout(forContentWidth contentWidth: CGFloat) {
     guard contentWidth > 0, !isRebuildingForWidth else { return }
@@ -212,7 +217,11 @@ final class InkTableBlockView: UIView {
     }
   }
 
-  // MARK: - Wrap 模式
+}
+
+// MARK: - Wrap 模式
+
+extension InkTableBlockView {
 
   private func setupWrapMode(snapshot: InkTableLayoutSnapshot) {
     let container = InkTableViewSupport.makeContainer(config: config)
@@ -245,7 +254,11 @@ final class InkTableBlockView: UIView {
     populateStack(stack, snapshot: snapshot)
   }
 
-  // MARK: - Scroll 模式
+}
+
+// MARK: - Scroll 模式
+
+extension InkTableBlockView {
 
   private func setupScrollMode(snapshot: InkTableLayoutSnapshot) {
     let scrollView = UIScrollView()
@@ -303,7 +316,11 @@ final class InkTableBlockView: UIView {
     populateStack(stack, snapshot: snapshot)
   }
 
-  // MARK: - 填充行
+}
+
+// MARK: - 填充行
+
+extension InkTableBlockView {
 
   /// 当前栈里的行视图（含表头），按显示顺序
   private var rowViews: [InkTableRowView] {
@@ -311,7 +328,7 @@ final class InkTableBlockView: UIView {
   }
 
   private func makeRowView(
-    rendered: [InkRenderedCell],
+    rendered: [InkTableRenderedCell],
     isHeader: Bool,
     layoutWidths: [CGFloat]
   ) -> InkTableRowView {
@@ -335,7 +352,7 @@ final class InkTableBlockView: UIView {
 
   private func populateStack(_ stack: UIStackView, snapshot: InkTableLayoutSnapshot) {
     guard snapshot.hasColumnLayout else { return }
-    // 行间分隔线由各行自己的底边线提供（见 InkTableRowView），不再往栈里插独立视图
+    // 行间分隔线由各行自己的底边线提供（见 InkTableRowView）
     if !snapshot.renderedHeaders.isEmpty {
       stack.addArrangedSubview(makeRowView(
         rendered: snapshot.renderedHeaders,
@@ -359,7 +376,11 @@ final class InkTableBlockView: UIView {
     }
   }
 
-  // MARK: - 长按复制
+}
+
+// MARK: - 长按复制
+
+extension InkTableBlockView {
 
   @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
     guard gesture.state == .began else { return }

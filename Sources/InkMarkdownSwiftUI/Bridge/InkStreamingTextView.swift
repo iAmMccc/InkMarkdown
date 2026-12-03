@@ -1,9 +1,12 @@
 import UIKit
 import InkMarkdown
 
+// 流式 remainder 文本的 UITextView 子类：桥接层把尚未定稿的流式文本挂进这里。
+// 自持链接点击 handler 并充当自身 delegate，同时上报显示上下文变化以便重绑图片附件。
+
 /// 流式 remainder 富文本的承载视图：自持 `linkTapHandler` 并作为自身 delegate。
 ///
-/// // 为什么 单独建子类而不复用 core 的 `InkAttributedBlockTextView`：
+/// 为什么单独建子类而不复用 core 的 `InkAttributedBlockTextView`：
 /// 那是 core 富文本兜底块的内部实现；本视图属于 SwiftUI adapter 的流式 attachment。
 /// 契约保持一致——命中 `.link` 时先询问 handler，返回 `true` 表示宿主已处理并拦截
 /// 系统默认行为；handler 为 `nil` 或返回 `false` 时交还系统默认（与正文块、表格单元格相同）。

@@ -1,5 +1,8 @@
 import UIKit
 
+// 图片后端的对外契约：一次完整请求 InkImageRequest，与可替换的 InkImageBackend 协议。
+// 下载、解码、缓存、合并都由后端拥有，核心不在其外再做缓存。
+
 /// 一次完整的图片请求。生成器只负责生图，缓存与调度由后端统一拥有。
 public struct InkImageRequest: Sendable {
   /// 规范化图片来源。

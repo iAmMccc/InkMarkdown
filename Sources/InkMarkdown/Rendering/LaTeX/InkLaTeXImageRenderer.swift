@@ -1,5 +1,8 @@
 import UIKit
 
+// LaTeX 渲染的核心门面与结果类型：渲染结果 InkLaTeXRenderResult 与门面 InkLaTeXImageRenderer。
+// 门面只转发请求，真实 iosMath 实现由 InkMarkdownLaTeX addon 经 InkGeneratedAddonRuntime 注册后接入。
+
 /// 一个由 LaTeX 生成的内存图片；图片缓存与订阅由调用方的通用图片管线管理。
 public struct InkLaTeXRenderResult: @unchecked Sendable {
   public let image: UIImage

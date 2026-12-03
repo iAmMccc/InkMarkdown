@@ -1,9 +1,7 @@
-//
-//  InkThoughtPresentationPolicy.swift
-//  InkMarkdown
-//
-
 import UIKit
+
+// 把 InkThoughtScanner 的扫描结果包装成 InkThoughtBlock：区分对外终态入口与内部路由入口。
+// 语法 SSOT 仍在 InkThoughtScanner，本文件只负责构造。
 
 /// Thought 块构造策略；语法 SSOT 仍在 ``InkThoughtScanner``。
 @MainActor

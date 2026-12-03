@@ -1,5 +1,8 @@
 import UIKit
 
+// 全屏图片预览控制器及其加载策略：入场先显降采样图，后台按策略异步解高清图再 crossfade 换上。
+// 支持双指缩放、双击切换 1x/2x、下滑关闭与单击关闭；缩放与手势委托在文件末尾的 extension。
+
 // MARK: - PreviewLoadPolicy
 
 /// 全屏预览加载高清图时的策略。
@@ -33,6 +36,9 @@ public final class InkImagePreviewController: UIViewController {
 
   private var highResTask: Task<Void, Never>?
   private var highResGeneration = UUID()
+
+  /// 下滑关闭手势开始时的 imageView 中心点，手势结束回弹时用。
+  private var panStartCenter: CGPoint = .zero
 
   // MARK: - Views
 
@@ -110,7 +116,20 @@ public final class InkImagePreviewController: UIViewController {
     centerImageInScrollView()
   }
 
-  // MARK: - Setup
+  public override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
+    // Covers interactive and host-triggered dismiss paths that bypass dismissPreview().
+    cancelHighResTask()
+  }
+
+  deinit {
+    highResTask?.cancel()
+  }
+}
+
+// MARK: - 视图与手势装配
+
+extension InkImagePreviewController {
 
   private func setupViews() {
     view.addSubview(backgroundView)
@@ -148,8 +167,11 @@ public final class InkImagePreviewController: UIViewController {
     pan.delegate = self
     view.addGestureRecognizer(pan)
   }
+}
 
-  // MARK: - 手势处理
+// MARK: - 手势处理
+
+extension InkImagePreviewController {
 
   @objc private func handleTap() {
     dismissPreview()
@@ -169,8 +191,6 @@ public final class InkImagePreviewController: UIViewController {
       scrollView.zoom(to: zoomRect, animated: true)
     }
   }
-
-  private var panStartCenter: CGPoint = .zero
 
   @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
     guard scrollView.zoomScale <= scrollView.minimumZoomScale else { return }
@@ -204,8 +224,11 @@ public final class InkImagePreviewController: UIViewController {
       break
     }
   }
+}
 
-  // MARK: - 高清图加载
+// MARK: - 高清图加载
+
+extension InkImagePreviewController {
 
   private func loadHighResImage() {
     guard let loader else { return }
@@ -248,8 +271,11 @@ public final class InkImagePreviewController: UIViewController {
       self?.imageView.image = image
     }
   }
+}
 
-  // MARK: - Dismiss
+// MARK: - 关闭与居中
+
+extension InkImagePreviewController {
 
   private func dismissPreview() {
     cancelHighResTask()
@@ -270,14 +296,6 @@ public final class InkImagePreviewController: UIViewController {
     highResGeneration = UUID()
   }
 
-  public override func viewDidDisappear(_ animated: Bool) {
-    super.viewDidDisappear(animated)
-    // Covers interactive and host-triggered dismiss paths that bypass dismissPreview().
-    cancelHighResTask()
-  }
-
-  // MARK: - Image Centering
-
   private func centerImageInScrollView() {
     let boundsSize = scrollView.bounds.size
     let contentSize = scrollView.contentSize
@@ -290,12 +308,11 @@ public final class InkImagePreviewController: UIViewController {
       y: contentSize.height / 2 + offsetY
     )
   }
+}
 
-  deinit {
-    highResTask?.cancel()
-  }
+// MARK: - 公开 API
 
-  // MARK: - 公开 API
+extension InkImagePreviewController {
 
   /// 从指定控制器 present 本预览（`overFullScreen` + `crossDissolve`）。
   ///

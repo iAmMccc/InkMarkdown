@@ -1,3 +1,5 @@
+// 图片管线的两个错误枚举：会抛出的 ImageLoadError，与不抛出、仅供宿主展示的拒绝原因 ImageRejectReason。
+
 /// 图片加载过程中抛出的错误。
 public enum ImageLoadError: Error, Sendable {
   /// 已启用图片，但未注入图片管理后端。

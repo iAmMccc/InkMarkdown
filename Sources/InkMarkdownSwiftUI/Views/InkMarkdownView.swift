@@ -1,12 +1,7 @@
-//
-//  InkMarkdownView.swift
-//  InkMarkdownSwiftUI
-//
-//  Created by InkMarkdown on 2026/8/18.
-//
-
 import SwiftUI
 import InkMarkdown
+
+// 静态 Markdown 的 SwiftUI 入口：解析生效配置与测量宽度后，桥接到 UIKit 的 InkMarkdownRepresentable。
 
 /// 静态 Markdown 渲染视图。
 ///

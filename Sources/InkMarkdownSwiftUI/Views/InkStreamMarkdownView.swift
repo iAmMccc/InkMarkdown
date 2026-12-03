@@ -1,11 +1,9 @@
-//
-//  InkStreamMarkdownView.swift
-//  InkMarkdownSwiftUI
-//
-
 import Combine
 import SwiftUI
 import InkMarkdown
+
+// 流式 Markdown 的 SwiftUI 入口：绑定 render session，桥接到 UIKit 的 InkMarkdownRepresentable。
+// 只订阅 session 的 isPromoted 来驱动换树，其余状态留在会话内。
 
 /// 流式 Markdown 渲染视图。
 ///

@@ -1,6 +1,9 @@
 import UIKit
 import Markdown
 
+// 行内语法的扩展契约：InkInlineContext 携带当前容器的排版基准向下传递，
+// InkInlineSyntax 让业务方按责任链插入自定义行内语法，不改核心库。
+
 /// 行内渲染上下文。
 ///
 /// 描述**当前文本片段所处容器**的排版基准，随渲染位置向下传递：

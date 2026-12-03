@@ -1,5 +1,8 @@
 import Foundation
 
+// WKNavigationDelegate 回调的路由闸：按当前 WebView、当前 request 实例与 generation 三重匹配后才触发 completion。
+// WebKit 在 delegate 置 nil 后仍可能投递已入队的旧回调，这层匹配防止误触发。
+
 /// 把 WKNavigationDelegate 回调严格路由到创建它的 WebView 与 request generation。
 ///
 /// WebKit 可能在 `navigationDelegate = nil` 后仍投递已入队的回调。该对象不信任 delegate

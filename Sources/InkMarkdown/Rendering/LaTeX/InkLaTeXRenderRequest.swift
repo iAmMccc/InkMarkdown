@@ -2,6 +2,9 @@ import CryptoKit
 import Foundation
 import UIKit
 
+// LaTeX 渲染请求的数据模型：显示模式、Sendable 的 RGBA 颜色、视觉样式，以及单次渲染请求本身。
+// 这些类型构成生成图片的缓存身份（stableID），故所有可变样式都要进得了稳定键。
+
 /// LaTeX 公式的显示模式。
 public enum InkLaTeXRenderMode: String, Hashable, Sendable {
   case inline

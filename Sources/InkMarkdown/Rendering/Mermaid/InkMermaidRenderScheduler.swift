@@ -1,5 +1,8 @@
 import Foundation
 
+// Mermaid 渲染的全局并发闸门：限制同时存活的离屏 WebView 数量，排队者按 FIFO 领取 permit。
+// 由渲染入口通过 withPermit 包裹单次渲染，是整条管线唯一的并发 owner。
+
 /// Mermaid WebKit 工作的唯一并发 owner。
 ///
 /// Store 负责按图片键去重与准入队列上限；本调度器只限制不同图表同时创建的 WebView 数量。

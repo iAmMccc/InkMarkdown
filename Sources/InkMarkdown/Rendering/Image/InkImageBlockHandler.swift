@@ -1,6 +1,9 @@
 import UIKit
 import Markdown
 
+// 独占图段落的块级路由：判定一个段落是否只含一张图，是则把它提升成 InkImageBlock。
+// 注册在 InkBlockRenderer 路由链里，优先于其他 handler。
+
 /// 独占图段落 → ``InkImageBlock`` 的块级路由处理器。
 ///
 /// 仅当段落可提升（见 ``isPromotableImageParagraph(_:)``）且

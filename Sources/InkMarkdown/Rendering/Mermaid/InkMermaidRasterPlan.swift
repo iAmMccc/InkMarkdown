@@ -1,5 +1,7 @@
 import CoreGraphics
 
+// Mermaid SVG 尺寸到 WebKit snapshot 尺寸的换算：集中处理 point 与 pixel 的单位边界，并校验各类尺寸上限。
+
 /// Mermaid SVG 到 WebKit snapshot 的单一单位换算。
 ///
 /// SVG 的 `getBoundingClientRect`、WKWebView frame、`WKSnapshotConfiguration.rect` 与

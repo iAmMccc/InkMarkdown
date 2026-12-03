@@ -1,11 +1,10 @@
-//
-//  InkMarkdownContainerView.swift
-//  InkMarkdownSwiftUI
-//
-
 @_spi(InkMarkdown) import InkMarkdown
 import UIKit
 
+// 承载 Markdown 块级视图的 UIKit 容器：唯一测量入口是 measureContent，layoutSubviews 只摆 frame。
+// 消费 continuity 模块产出的 apply plan 完成挂载 / 卸载 / 排序与保留高度更新。
+
+/// 固有尺寸测量宽度的取值顺序决策（纯函数，便于单测）。
 enum InkIntrinsicMeasurementWidthResolver {
   /// 固有尺寸宽度顺序：自身已布局宽 → 宿主 `preferredMeasurementWidth` → 父级估算宽 → window → Scene fallback。
   static func resolve(
@@ -127,6 +126,8 @@ final class InkMarkdownContainerView: UIView {
       traitCollection: traitCollection
     )
   }
+
+  // MARK: - Continuity Apply Plan
 
   /// 消费 continuity module 产出的单次 apply plan。
   @discardableResult
@@ -312,6 +313,8 @@ final class InkMarkdownContainerView: UIView {
     return previous.size
   }
 
+  // MARK: - UIView Overrides
+
   override func invalidateIntrinsicContentSize() {
     if isInsideLayoutSubviews {
       layoutSubviewsICSInvalidateCount += 1
@@ -371,8 +374,11 @@ final class InkMarkdownContainerView: UIView {
       y += entry.size.height
     }
   }
+}
 
-  // MARK: - Private Helpers
+// MARK: - 测量与 continuity 布局辅助
+
+extension InkMarkdownContainerView {
 
   /// 自身已完成布局的内容宽；为零时不算已确认列宽。
   private var laidOutContentWidth: CGFloat {

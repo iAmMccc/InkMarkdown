@@ -1,5 +1,8 @@
 import UIKit
 
+// Block 渲染的两个公开协议：InkRenderableBlock 定义“如何变成 UIView”，
+// InkReusableBlock 在此之上让块声明能否参与 adapter 的局部视图复用。
+
 /// Block 路由下的最小渲染单元——每一块自行决定如何变成 UIView。
 ///
 /// 公开扩展点只要求创建视图。块级 identity、内容比较与原地更新属于 adapter 的

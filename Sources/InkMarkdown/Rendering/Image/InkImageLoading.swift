@@ -1,5 +1,8 @@
 import UIKit
 
+// 图片加载器协议：把规范化的 ImageSource 解码成目标尺寸的位图。
+// 供生成图生产者与协调器桥接使用；完整的缓存与调度由 InkImageBackend 承担。
+
 /// 图片加载器协议：将 ``ImageSource`` 解码为指定显示尺寸的 ``UIImage``。
 ///
 /// 用于生成图生产者及协调器请求桥接；完整图片管理应实现 ``InkImageBackend``。

@@ -1,5 +1,8 @@
 import UIKit
 
+// 分割线的 Block 与其内部视图：一条细线加下方留白，高度自测。
+// InkThematicBreakBlock 是可复用 Block，makeView / updateExistingView 产出并复用 InkThematicBreakView。
+
 /// 分割线 Block：顶部一条细线 + 下方留白。
 public struct InkThematicBreakBlock: InkRenderableBlock, InkReusableBlock {
   public let config: InkAppearance.ThematicBreak
@@ -33,6 +36,7 @@ public struct InkThematicBreakBlock: InkRenderableBlock, InkReusableBlock {
 
 // MARK: - 内部视图实现
 
+/// 分割线的内部视图：一条 `lineView` 加下方留白，高度自测、不走 Auto Layout。
 final class InkThematicBreakView: UIView {
 
   private var config: InkAppearance.ThematicBreak

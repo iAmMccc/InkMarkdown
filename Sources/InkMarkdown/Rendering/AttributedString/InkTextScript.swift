@@ -1,5 +1,8 @@
 import Foundation
 
+// 字符书写系统判定：按 Unicode 标量区分 CJK 与西文。
+// 供软换行渲染决定该处的空格该补还是该吞（见 shouldDropSoftBreakSpace）。
+
 /// 字符的书写系统判定。
 ///
 /// 目前只服务软换行：Markdown 源码里的单个换行（`SoftBreak`）按 CommonMark

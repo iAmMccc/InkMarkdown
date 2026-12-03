@@ -1,5 +1,8 @@
 import Foundation
 
+// 生成型 addon（LaTeX / Mermaid 等）与核心之间的运行时契约：addon 启动时注册 renderer 版本、loader 工厂与资源 bundle，
+// 核心据此按需取用，未注册则走 unavailable 降级。附带 addon 向核心暴露真实渲染能力的两个协议。
+
 /// 生成型 addon（LaTeX、Mermaid 等）在核心中的注册 seam。
 ///
 /// 宿主在启动阶段显式调用 addon 的 `register()`，由 addon 写入

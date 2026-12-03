@@ -1,5 +1,8 @@
 import UIKit
 
+// 可排序表头格右侧的方向箭头视图：上下两个尖角分别着色标示当前排序方向。
+// 由 InkTableRowView 建出并摆放，排序状态经 apply(order:) 注入。
+
 /// 可排序表头右侧的方向箭头：上下两个尖角，各自独立着色。
 ///
 /// ## 为什么叠两个 symbol 而不用 `chevron.up.chevron.down`

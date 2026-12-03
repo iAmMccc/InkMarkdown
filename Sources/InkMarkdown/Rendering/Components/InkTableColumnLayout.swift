@@ -1,8 +1,9 @@
 import UIKit
 
-// MARK: - 表格列宽计算
+// 表格列宽的度量与分配（命名空间 enum）：由各单元格内容宽折算成各行实际用的绝对列宽。
+// 只做数值分配，不碰 TextKit 测量与单元格渲染。
 
-/// 表格列宽的度量与分配：从各单元格内容宽（``InkRenderedCell/contentWidth``）折算成
+/// 表格列宽的度量与分配：从各单元格内容宽（``InkTableRenderedCell/contentWidth``）折算成
 /// 各行实际使用的绝对列宽。
 ///
 /// 只做数值分配，不碰 TextKit 测量（见 ``InkTableTextMetrics``）与单元格渲染
@@ -50,8 +51,8 @@ import UIKit
   /// - Parameter sortableColumns: 带排序箭头的列。这些列的表头要额外容纳箭头，
   ///   否则列宽按纯文字算、箭头挤得表头文字换行
   static func measureColumnContentWidths(
-    headers: [InkRenderedCell],
-    rows: [[InkRenderedCell]],
+    headers: [InkTableRenderedCell],
+    rows: [[InkTableRenderedCell]],
     config: InkAppearance.Table,
     containerWidth: CGFloat,
     maximumColumnWidth: CGFloat? = nil,

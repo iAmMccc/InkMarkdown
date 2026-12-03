@@ -1,9 +1,7 @@
-//
-//  InkPreferredMeasurementWidthModifier.swift
-//  InkMarkdownSwiftUI
-//
-
 import SwiftUI
+
+// 内容测量宽度的环境注入：一个 EnvironmentKey 加 View 便捷修饰符。
+// 宿主在首轮 layout 前已知终态宽度时据此测量，供 Ink 视图写入底层容器的 preferredMeasurementWidth。
 
 private struct InkPreferredMeasurementWidthKey: EnvironmentKey {
   static let defaultValue: CGFloat = 0

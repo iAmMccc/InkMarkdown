@@ -2,6 +2,9 @@ import Foundation
 import InkMarkdown
 import UIKit
 
+// InkMarkdownMermaid addon 的注册入口：注册资源 bundle 与 Mermaid 生成型 loader，
+// 把渲染请求转交给 InkMermaidImageRenderer。
+
 /// `InkMarkdownMermaid` addon 入口：宿主须在启动阶段显式调用 ``register()``。
 public enum InkMarkdownMermaid {
   /// 供测试或宿主显式访问 addon 资源 bundle。

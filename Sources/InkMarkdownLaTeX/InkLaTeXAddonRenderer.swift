@@ -2,10 +2,18 @@ import InkMarkdown
 import iosMath
 import UIKit
 
+// iosMath 驱动的 LaTeX addon 渲染后端：校验输入、在主线程用 MTMathUILabel 排版，并把整幅公式
+// 等比缩放进像素预算后光栅化成 UIImage。另含注册到核心的生成型 loader。
+
 /// 基于 iosMath 的 LaTeX addon 渲染后端。
 struct InkLaTeXAddonRenderer: Sendable {
   /// 变更图片生成逻辑时递增，以使既有缓存自然失效。
   static let rendererVersion = "iosMath-2.3.1-r2"
+}
+
+// MARK: - 渲染入口与输入校验
+
+extension InkLaTeXAddonRenderer {
 
   /// 异步生成公式图片。输入校验不触碰 UI；iosMath 与 UIKit 绘制严格在 MainActor 上执行。
   func render(_ request: InkLaTeXRenderRequest) async throws -> InkLaTeXRenderResult {
@@ -55,6 +63,11 @@ struct InkLaTeXAddonRenderer: Sendable {
     }
     guard depth == 0 else { throw InkLaTeXError.unbalancedBraces }
   }
+}
+
+// MARK: - 主线程光栅化
+
+extension InkLaTeXAddonRenderer {
 
   @MainActor
   private func renderOnMain(_ request: InkLaTeXRenderRequest) throws -> InkLaTeXRenderResult {

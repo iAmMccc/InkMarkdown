@@ -1,5 +1,8 @@
 import UIKit
 
+// 图片呈现协调器：把后端加载与视图订阅桥接起来，自己不持有缓存/队列（那些在后端里）。
+// 内含私有的 InkBackendImageLoader，把安全校验、生成图请求与后端缓存查询收在一处。
+
 /// 图片呈现协调器。仅桥接后端与视图订阅，不拥有缓存、队列或共享下载任务。
 @MainActor
 public final class InkImageStore {

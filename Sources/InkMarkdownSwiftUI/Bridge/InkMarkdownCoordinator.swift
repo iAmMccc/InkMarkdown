@@ -1,10 +1,8 @@
-//
-//  InkMarkdownCoordinator.swift
-//  InkMarkdownSwiftUI
-//
-
 @_spi(InkMarkdown) import InkMarkdown
 import UIKit
+
+// InkMarkdownRepresentable 的 UIKit 协调器：管静态 / blocks 路径与呈现模式切换。
+// 流式接管顺序委托给 InkStreamingPresentationHost。
 
 /// `InkMarkdownRepresentable` 的协调器，负责 UIKit 容器与呈现模式切换。
 ///

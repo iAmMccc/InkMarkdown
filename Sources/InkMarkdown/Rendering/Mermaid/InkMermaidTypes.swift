@@ -2,6 +2,9 @@ import CryptoKit
 import Foundation
 import UIKit
 
+// Mermaid 渲染管线共享的值类型与编码：fence 识别、主题、显示上下文、渲染限制、请求 / 结果 / 错误，以及 bridge 参数编码。
+// 跨核心离屏渲染器与 addon 全屏查看器复用的数据层，本身不含渲染逻辑。
+
 /// Mermaid fenced-code 的识别规则。
 ///
 /// 仅接受 Markdown 解析器原样给出的 `mermaid` 标记；不做大小写兼容，避免意外接管
@@ -109,7 +112,7 @@ public enum InkMermaidRenderError: Error, Equatable, Sendable {
   case snapshotFailed
   case pngEncodingFailed
   case timedOut
-  /// 历史兼容 case：`InkMermaidRenderScheduler` 不再抛出；Mermaid 准入队列上限由图片后端控制。
+  /// 为兼容保留的 case：Mermaid 准入队列上限由图片后端控制，此渲染路径不会产生该错误。
   case queueFull(limit: Int)
 }
 

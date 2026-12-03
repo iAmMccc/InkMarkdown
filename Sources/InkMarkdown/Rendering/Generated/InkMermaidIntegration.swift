@@ -1,6 +1,9 @@
 import UIKit
 import Markdown
 
+// Mermaid 在核心渲染管线里的接入面：公开开关与主题、把已注册 addon renderer 适配成图片 loader，
+// 以及把精确标记为 `mermaid` 的围栏代码块转为生成图片块的 handler。
+
 /// Mermaid 的公共开关与主题。默认关闭，因而不会接管既有 `mermaid` 代码围栏。
 public struct InkMermaidRendering: Equatable, Sendable {
   /// 是否启用 Mermaid 渲染。开启前必须链接 `InkMarkdownMermaid` product 并调用

@@ -1,7 +1,8 @@
 import UIKit
 import Markdown
 
-// MARK: - 流式表格视图（SSE 逐行渲染）
+// 流式表格视图（SSE 逐行渲染）：表头与数据行随吐字陆续到达，逐行接纳、按需扩列并原地追加。
+// 对外是 setHeaders / appendRow，内部用 InkTablePresentation 管理测量，每行是 InkTableRowView。
 
 /// 支持 SSE 流式吐字场景的表格视图。
 ///
@@ -96,8 +97,11 @@ public final class InkStreamTableView: UIView {
       syncColumnWidths(snapshot.layoutWidths)
     }
   }
+}
 
-  // MARK: - Public API
+// MARK: - Public API
+
+extension InkStreamTableView {
 
   /// 设置表头（仅调用一次，后续调用会忽略）。
   ///
@@ -164,9 +168,9 @@ public final class InkStreamTableView: UIView {
       // 新接纳，或未知宽恢复到正宽的首次布局（含"攒了多行、视图尚未建"）：从头重建
       rebuildAllRows(from: snapshot)
     case .appendedRow(let widthsChanged):
-      // 扩列不再整表重建：既有行视图、渲染产物与手势全部原地保留，只在列宽变化时
-      // 同步一组新宽（见 syncColumnWidths），再把新行建上。presentation 已明确告知
-      // 列宽是否变化，view 不必再用行数判等去猜
+      // 扩列不整表重建：既有行视图、渲染产物与手势全部原地保留，只在列宽变化时
+      // 同步一组新宽（见 syncColumnWidths），再把新行建上。列宽是否变化由
+      // presentation 明确告知
       if widthsChanged {
         syncColumnWidths(snapshot.layoutWidths)
       }
@@ -194,7 +198,11 @@ public final class InkStreamTableView: UIView {
     return InkTableColumnLayout.contentWidth(for: self, config: config)
   }
 
-  // MARK: - Setup
+}
+
+// MARK: - Setup
+
+extension InkStreamTableView {
 
   private func setupContainer() {
     let stack = UIStackView()
@@ -307,7 +315,7 @@ public final class InkStreamTableView: UIView {
     contentStack.insertArrangedSubview(makeHeaderRow(from: snapshot), at: 0)
   }
 
-  private func appendRowView(rendered: [InkRenderedCell], layoutWidths: [CGFloat]) {
+  private func appendRowView(rendered: [InkTableRenderedCell], layoutWidths: [CGFloat]) {
     let rowView = InkTableRowView(
       rendered: rendered,
       isHeader: false,
@@ -320,20 +328,14 @@ public final class InkStreamTableView: UIView {
 
   /// 把新的列宽同步给**所有**已建好的行。
   ///
-  /// ## 为什么不再整表重建
-  ///
-  /// 原先走 `rebuildAllRows`：摘掉全部行、用缓存的渲染产物重新建视图。行内是
-  /// Auto Layout 的时候只能这样——列宽写在约束里，改宽度就得拆约束重建。
-  ///
-  /// 改手动 frame 后列宽只是 ``InkTableRowView`` 的一个数组，同步它是 O(行数) 的纯赋值。
-  /// 流式表每吐几行就可能扩列，这个差别在长表上就是"卡住"与"无感"的区别。
+  /// 列宽只是 ``InkTableRowView`` 的一个数组，同步它是 O(行数) 的纯赋值；流式表每吐
+  /// 几行就可能扩列，这点开销在长表上也可忽略。
   ///
   /// **必须同步全部行**，不能只改新行：所有行共用一组列宽才能对齐
   private func syncColumnWidths(_ widths: [CGFloat]) {
     guard !widths.isEmpty else { return }
     rowViews.forEach { $0.updateColumnWidths(widths) }
-    // 容器宽 = 各列宽之和。原先靠行内各格的约束链撑出来，现在行内手动摆 frame、
-    // 不报固有宽度，必须显式钉
+    // 容器宽 = 各列宽之和。行内手动摆 frame、不报固有宽度，必须显式钉
     scrollContentWidthConstraint?.constant = widths.reduce(0, +)
   }
 
@@ -346,7 +348,11 @@ public final class InkStreamTableView: UIView {
     scrollContentWidthConstraint?.constant = snapshot.layoutWidths.reduce(0, +)
   }
 
-  // MARK: - 长按复制
+}
+
+// MARK: - 长按复制
+
+extension InkStreamTableView {
 
   @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
     guard gesture.state == .began else { return }

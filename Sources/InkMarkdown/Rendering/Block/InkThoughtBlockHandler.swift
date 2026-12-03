@@ -1,10 +1,8 @@
-//
-//  InkThoughtBlockHandler.swift
-//  InkMarkdown
-//
-
 import UIKit
 import Markdown
+
+// 思考标签的 block handler：在 AST 子节点序列里认出 <think>/<thought>，拆出一张 Thought 卡片，
+// 并把闭标签后的尾随正文交回 InkBlockRenderer 续接渲染。语法判定全部委托 InkThoughtScanner。
 
 /// 思考过程（`<think>...</think>` 或 `<thought>...</thought>`）块级处理器。
 ///

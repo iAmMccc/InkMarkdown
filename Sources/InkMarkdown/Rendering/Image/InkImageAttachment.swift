@@ -1,5 +1,8 @@
 import UIKit
 
+// 行内图片通道：把图片以 NSTextAttachment 嵌进 NSAttributedString。纯变换阶段只建 attachment，
+// 显示层绑定 layoutManager 后惰性 materialize，加载完成再更新 image/bounds 并失效布局。
+
 /// 大图只抬升段落上限；段落缩进、对齐、间距与既有最小行高均由调用方保留。
 enum InkImageParagraphStyle {
   static func elevating(_ existing: NSParagraphStyle?, toAtLeast height: CGFloat) -> NSMutableParagraphStyle {
@@ -105,6 +108,11 @@ public final class InkImageAttachment: NSTextAttachment, @unchecked Sendable {
     }
     return CGRect(origin: .zero, size: CGSize(width: maxW, height: inlineUnresolvedAttachmentHeight()))
   }
+}
+
+// MARK: - 显示层绑定
+
+extension InkImageAttachment {
 
   /// 显示层绑定：注入 Store / layoutManager，并在容器宽度已知时触发首次 materialize。
   @MainActor
@@ -218,6 +226,11 @@ public final class InkImageAttachment: NSTextAttachment, @unchecked Sendable {
       )
     }
   }
+}
+
+// MARK: - 解析与应用
+
+extension InkImageAttachment {
 
   /// 向 Store 发起解析，并在就绪或加载完成时应用到 attachment。幂等：重复调用安全。
   ///
@@ -351,6 +364,11 @@ public final class InkImageAttachment: NSTextAttachment, @unchecked Sendable {
     layoutManager.invalidateLayout(forCharacterRange: paragraphRange, actualCharacterRange: nil)
     onHeightChange?()
   }
+}
+
+// MARK: - 宽度与身份解析
+
+extension InkImageAttachment {
 
   private func resolvedLineFragmentWidth() -> CGFloat? {
     if lastLineFragmentWidth > 0 { return lastLineFragmentWidth }
@@ -383,6 +401,11 @@ public final class InkImageAttachment: NSTextAttachment, @unchecked Sendable {
     }
     return .unknown(UUID())
   }
+}
+
+// MARK: - 段落行高抬升与定位
+
+extension InkImageAttachment {
 
   /// 段内 oversized 图抬升：整段写入 `maximumLineHeight`，取段内所有图片高度的 max，且不降低已有抬升。
   @MainActor

@@ -2,6 +2,9 @@ import Foundation
 import Kingfisher
 import InkMarkdown
 
+// 限额下载代理：在 Kingfisher 累计响应前拦截超限的状态码、体积与重定向。
+// 每个 downloader 独享一个实例，拒绝原因留到完成回调后供等待下载的后端读取。
+
 /// 在 Kingfisher 累计响应数据之前执行限制；每个 downloader 独享此代理。
 final class InkBoundedDownloadDelegate: SessionDelegate, @unchecked Sendable {
   let policy: ImageSecurityPolicy
@@ -9,20 +12,6 @@ final class InkBoundedDownloadDelegate: SessionDelegate, @unchecked Sendable {
   private var bytes: [Int: Int] = [:]
   private var redirects: [Int: Int] = [:]
   private var firstRejection: ImageLoadError?
-
-  // 每个代理只服务一次图片请求；完成回调后仍保留原因，供等待下载的后端读取。
-  var rejectionError: ImageLoadError? {
-    lock.lock()
-    defer { lock.unlock() }
-    return firstRejection
-  }
-
-  private func reject(_ error: ImageLoadError, task: URLSessionTask) {
-    lock.lock()
-    if firstRejection == nil { firstRejection = error }
-    lock.unlock()
-    task.cancel()
-  }
 
   init(policy: ImageSecurityPolicy) { self.policy = policy; super.init() }
 
@@ -63,19 +52,38 @@ final class InkBoundedDownloadDelegate: SessionDelegate, @unchecked Sendable {
     return request
   }
 
-  private func nextRedirect(_ taskID: Int) -> Int {
-    lock.lock()
-    let count = (redirects[taskID] ?? 0) + 1
-    redirects[taskID] = count
-    lock.unlock()
-    return count
-  }
-
   override func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
     lock.lock()
     bytes.removeValue(forKey: task.taskIdentifier)
     redirects.removeValue(forKey: task.taskIdentifier)
     lock.unlock()
     super.urlSession(session, task: task, didCompleteWithError: error)
+  }
+}
+
+// MARK: - 限额记账与拒绝原因
+
+extension InkBoundedDownloadDelegate {
+
+  // 每个代理只服务一次图片请求；完成回调后仍保留原因，供等待下载的后端读取。
+  var rejectionError: ImageLoadError? {
+    lock.lock()
+    defer { lock.unlock() }
+    return firstRejection
+  }
+
+  private func reject(_ error: ImageLoadError, task: URLSessionTask) {
+    lock.lock()
+    if firstRejection == nil { firstRejection = error }
+    lock.unlock()
+    task.cancel()
+  }
+
+  private func nextRedirect(_ taskID: Int) -> Int {
+    lock.lock()
+    let count = (redirects[taskID] ?? 0) + 1
+    redirects[taskID] = count
+    lock.unlock()
+    return count
   }
 }

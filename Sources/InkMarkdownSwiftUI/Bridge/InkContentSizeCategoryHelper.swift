@@ -1,6 +1,9 @@
 import SwiftUI
 import UIKit
 
+// SwiftUI ContentSizeCategory 到 UIKit UIContentSizeCategory 的档位映射。
+// 桥接层把 SwiftUI 环境里的字号档位交给 UIKit 渲染时用。
+
 extension UIContentSizeCategory {
   /// 将 SwiftUI 的 ContentSizeCategory 映射为 UIKit 的 UIContentSizeCategory。
   static func from(swiftUICategory: ContentSizeCategory) -> UIContentSizeCategory {

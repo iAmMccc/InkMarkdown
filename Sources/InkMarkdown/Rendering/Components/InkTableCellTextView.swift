@@ -1,5 +1,8 @@
 import UIKit
 
+// 表格单元格的文本视图：只读、不可滚动的 UITextView，支持 .link 点击与图片附件绑定。
+// 由 InkTableRowView 为每格建出，内边距经 textContainerInset 自吃，不再套父视图。
+
 /// 表格单元格文本视图。
 ///
 /// 用只读、不可滚动的 `UITextView` 替代 `UILabel`，以支持单元格内 `.link` 属性的点击
@@ -72,7 +75,11 @@ final class InkTableCellTextView: UITextView, UITextViewDelegate {
     return false
   }
 
-  // MARK: - UITextViewDelegate
+}
+
+// MARK: - UITextViewDelegate
+
+extension InkTableCellTextView {
 
   func textView(
     _ textView: UITextView,

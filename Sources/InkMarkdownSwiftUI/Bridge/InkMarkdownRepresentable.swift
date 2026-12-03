@@ -1,10 +1,8 @@
-//
-//  InkMarkdownRepresentable.swift
-//  InkMarkdownSwiftUI
-//
-
 @_spi(InkMarkdown) import InkMarkdown
 import SwiftUI
+
+// SwiftUI 侧桥接入口：把 InkMarkdownContainerView 包成 UIViewRepresentable。
+// 定义静态 / blocks / 流式三种 RenderMode，并在此做环境快照与测量宽度解析。
 
 /// 渲染模式定义。
 enum RenderMode {

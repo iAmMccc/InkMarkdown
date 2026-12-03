@@ -1,5 +1,8 @@
 import UIKit
 
+// 从当前 UIKit 上下文（视图 / window / 前台 scene）解析显示尺寸与缩放，
+// 不依赖 UIScreen.main 全局单例，供测宽与渲染环境取 bounds / scale。
+
 /// 从当前 UIKit 上下文解析显示尺寸，避免依赖全局 screen 单例。
 struct InkDisplayMetrics {
   let bounds: CGRect

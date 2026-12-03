@@ -1,6 +1,10 @@
 import UIKit
 import Markdown
 
+// 流式 Markdown 渲染的核心：持续增长的源文本经后台增量解析进缓冲区，
+// 再由 CADisplayLink 逐帧截取、增量写入绑定的 UITextView。
+// 含源长上限快照、增量解析器与性能基准工具等配套类型。
+
 /// 流式 Markdown 输入上限的不可变快照。
 ///
 /// 该快照由会话在创建时生成，再由会话与底层 renderer 共同持有，保证
@@ -633,7 +637,7 @@ public final class InkStreamRenderer: @unchecked Sendable {
   ///
   /// 为什么抽成静态方法：显示刷新是"节流 + 差量重写"的纯函数逻辑，抽离后可以被
   /// 单元测试直接驱动——CADisplayLink 在主 RunLoop 上运行，集成测试环境无法触发
-  /// `onDisplayFrame`，若不抽离，这个分支将永远处于测试盲区（曾经如此）。
+  /// `onDisplayFrame`，若不抽离，这个分支将永远处于测试盲区。
   @MainActor
   static func refreshTextStorage(
     textStorage: NSTextStorage,

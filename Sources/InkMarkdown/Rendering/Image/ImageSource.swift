@@ -1,5 +1,8 @@
 import Foundation
 
+// 图片来源的规范化模型：把 Markdown 图片 URL 解析成 scheme 分类、请求 URL 与去重用的 canonicalID。
+// 缓存键与安全策略都读这里，保证「请求什么就缓存什么」。
+
 /// Markdown 图片节点的规范化来源描述。
 ///
 /// 将原始 URL 解析为 scheme 分类、实际请求 URL 与去重用的 `canonicalID`，供缓存键与安全策略共用。

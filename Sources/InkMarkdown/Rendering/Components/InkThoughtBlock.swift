@@ -5,6 +5,9 @@
 
 import UIKit
 
+// 思考过程卡片的 Block 与其原生视图：可折叠/展开地展示 <think> 正文，内部递归渲染 Markdown。
+// InkThoughtBlock 是可复用 Block，产出并复用 InkThoughtBlockView；InkThoughtSource 承接源码预处理。
+
 /// Thought 正文在 String → Markup 边界上的预处理阶段。
 fileprivate enum InkThoughtSource: Equatable {
   case raw(String)
@@ -252,6 +255,70 @@ public final class InkThoughtBlockView: UIView {
     fatalError("init(coder:) has not been implemented")
   }
 
+  public override func sizeThatFits(_ size: CGSize) -> CGSize {
+    let targetWidth = InkDisplayMetrics.resolvedMeasurementWidth(
+      proposal: size.width,
+      bounds: bounds.width
+    )
+    guard targetWidth > 0 else {
+      return CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
+    }
+    let insets = config.insets
+    let headerH = config.headerHeight
+
+    if isCollapsed {
+      let totalH = insets.top + headerH + insets.bottom + config.spacingAfter
+      return CGSize(width: targetWidth, height: ceil(totalH))
+    }
+
+    let contentW = max(0, targetWidth - insets.left - insets.right)
+    let bodySize = bodyTextView.sizeThatFits(CGSize(width: contentW, height: .greatestFiniteMagnitude))
+    let totalH = insets.top + headerH + 6 + bodySize.height + insets.bottom + config.spacingAfter
+    return CGSize(width: targetWidth, height: ceil(totalH))
+  }
+
+  public override var intrinsicContentSize: CGSize {
+    sizeThatFits(CGSize(width: bounds.width > 0 ? bounds.width : UIView.noIntrinsicMetric, height: .greatestFiniteMagnitude))
+  }
+
+  public override func layoutSubviews() {
+    super.layoutSubviews()
+    let width = bounds.width
+    let height = bounds.height
+    guard width > 0, height > 0 else { return }
+
+    let insets = config.insets
+    let containerH = max(0, height - config.spacingAfter)
+    container.frame = CGRect(x: 0, y: 0, width: width, height: containerH)
+
+    let headerW = max(0, width - insets.left - insets.right)
+    headerContainer.frame = CGRect(x: insets.left, y: insets.top, width: headerW, height: config.headerHeight)
+
+    let iconSize: CGFloat = 16
+    iconImageView.frame = CGRect(x: 0, y: (config.headerHeight - iconSize) / 2, width: iconSize, height: iconSize)
+
+    let chevronSize: CGFloat = 12
+    if config.isCollapsible {
+      chevronImageView.frame = CGRect(x: headerW - chevronSize, y: (config.headerHeight - chevronSize) / 2, width: chevronSize, height: chevronSize)
+      titleLabel.frame = CGRect(x: iconSize + 6, y: 0, width: headerW - iconSize - 6 - chevronSize - 4, height: config.headerHeight)
+    } else {
+      titleLabel.frame = CGRect(x: iconSize + 6, y: 0, width: headerW - iconSize - 6, height: config.headerHeight)
+    }
+
+    if !isCollapsed {
+      let bodyY = insets.top + config.headerHeight + 6
+      let bodyH = max(0, containerH - bodyY - insets.bottom)
+      let bodyW = headerW
+      bodyContainer.frame = CGRect(x: insets.left, y: bodyY, width: bodyW, height: bodyH)
+      bodyTextView.frame = CGRect(x: 0, y: 0, width: bodyW, height: bodyH)
+    }
+  }
+}
+
+// MARK: - 视图搭建
+
+extension InkThoughtBlockView {
+
   private func setupUI() {
     backgroundColor = .clear
 
@@ -298,6 +365,10 @@ public final class InkThoughtBlockView: UIView {
 
     bodyContainer.addSubview(bodyTextView)
   }
+}
+// MARK: - 折叠状态与可访问性
+
+extension InkThoughtBlockView {
 
   private func syncCollapsibility() {
     headerContainer.removeTarget(self, action: #selector(handleHeaderTap), for: .touchUpInside)
@@ -333,6 +404,10 @@ public final class InkThoughtBlockView: UIView {
     headerContainer.accessibilityValue = isCollapsed ? "已折叠" : "已展开"
     headerContainer.accessibilityHint = isCollapsed ? "连按两次展开思考过程" : "连按两次折叠思考过程"
   }
+}
+// MARK: - 折叠交互
+
+extension InkThoughtBlockView {
 
   /// 处理头部激活事件；不可折叠配置下不产生状态变化或回调。
   @objc public func handleHeaderTap() {
@@ -351,6 +426,10 @@ public final class InkThoughtBlockView: UIView {
       )
     }
   }
+}
+// MARK: - 内容更新
+
+extension InkThoughtBlockView {
 
   /// 流式更新、终态 promotion 或配置变化时原地更新卡片。
   ///
@@ -371,7 +450,6 @@ public final class InkThoughtBlockView: UIView {
       renderConfiguration: renderConfiguration
     )
   }
-
   fileprivate func apply(
     source: InkThoughtSource,
     isComplete: Bool,
@@ -441,6 +519,10 @@ public final class InkThoughtBlockView: UIView {
 
     return source.render(configuration: innerConfig)
   }
+}
+// MARK: - 保留高度通知
+
+extension InkThoughtBlockView {
 
   private func notifyReservedHeightIfNeeded() {
     let width = bounds.width > 0 ? bounds.width : (superview?.bounds.width ?? 0)
@@ -449,64 +531,5 @@ public final class InkThoughtBlockView: UIView {
     guard abs(height - lastNotifiedHeight) > 0.5 else { return }
     lastNotifiedHeight = height
     onReservedHeightChanged?()
-  }
-
-  public override func sizeThatFits(_ size: CGSize) -> CGSize {
-    let targetWidth = InkDisplayMetrics.resolvedMeasurementWidth(
-      proposal: size.width,
-      bounds: bounds.width
-    )
-    guard targetWidth > 0 else {
-      return CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
-    }
-    let insets = config.insets
-    let headerH = config.headerHeight
-
-    if isCollapsed {
-      let totalH = insets.top + headerH + insets.bottom + config.spacingAfter
-      return CGSize(width: targetWidth, height: ceil(totalH))
-    }
-
-    let contentW = max(0, targetWidth - insets.left - insets.right)
-    let bodySize = bodyTextView.sizeThatFits(CGSize(width: contentW, height: .greatestFiniteMagnitude))
-    let totalH = insets.top + headerH + 6 + bodySize.height + insets.bottom + config.spacingAfter
-    return CGSize(width: targetWidth, height: ceil(totalH))
-  }
-
-  public override var intrinsicContentSize: CGSize {
-    sizeThatFits(CGSize(width: bounds.width > 0 ? bounds.width : UIView.noIntrinsicMetric, height: .greatestFiniteMagnitude))
-  }
-
-  public override func layoutSubviews() {
-    super.layoutSubviews()
-    let width = bounds.width
-    let height = bounds.height
-    guard width > 0, height > 0 else { return }
-
-    let insets = config.insets
-    let containerH = max(0, height - config.spacingAfter)
-    container.frame = CGRect(x: 0, y: 0, width: width, height: containerH)
-
-    let headerW = max(0, width - insets.left - insets.right)
-    headerContainer.frame = CGRect(x: insets.left, y: insets.top, width: headerW, height: config.headerHeight)
-
-    let iconSize: CGFloat = 16
-    iconImageView.frame = CGRect(x: 0, y: (config.headerHeight - iconSize) / 2, width: iconSize, height: iconSize)
-
-    let chevronSize: CGFloat = 12
-    if config.isCollapsible {
-      chevronImageView.frame = CGRect(x: headerW - chevronSize, y: (config.headerHeight - chevronSize) / 2, width: chevronSize, height: chevronSize)
-      titleLabel.frame = CGRect(x: iconSize + 6, y: 0, width: headerW - iconSize - 6 - chevronSize - 4, height: config.headerHeight)
-    } else {
-      titleLabel.frame = CGRect(x: iconSize + 6, y: 0, width: headerW - iconSize - 6, height: config.headerHeight)
-    }
-
-    if !isCollapsed {
-      let bodyY = insets.top + config.headerHeight + 6
-      let bodyH = max(0, containerH - bodyY - insets.bottom)
-      let bodyW = headerW
-      bodyContainer.frame = CGRect(x: insets.left, y: bodyY, width: bodyW, height: bodyH)
-      bodyTextView.frame = CGRect(x: 0, y: 0, width: bodyW, height: bodyH)
-    }
   }
 }

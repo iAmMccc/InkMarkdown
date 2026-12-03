@@ -1,5 +1,8 @@
 import UIKit
 
+// 富文本兜底块：承接所有没被自定义 handler 截走的内容。InkAttributedTextBlock 是可复用的块模型，
+// InkAttributedBlockTextView 是它的 UITextView 载体，负责自测高、绑定行内图片、拦截链接点击。
+
 /// 兜底块：把非自定义 UIView 的部分塞回 NSAttributedString，用 UITextView 渲染。
 public struct InkAttributedTextBlock: InkRenderableBlock, InkReusableBlock, @unchecked Sendable {
   nonisolated(unsafe) public let attributedText: NSAttributedString
@@ -120,15 +123,6 @@ final class InkAttributedBlockTextView: UITextView, UITextViewDelegate {
     bindInlineImageAttachments()
   }
 
-  func bindInlineImageAttachments() {
-    InkImageAttachment.bindAttachments(in: self, onHeightChange: { [weak self] in
-      guard let self else { return }
-      self.invalidateIntrinsicContentSize()
-      self.setNeedsLayout()
-      self.onInlineImageHeightChange?()
-    })
-  }
-
   override func sizeThatFits(_ size: CGSize) -> CGSize {
     let targetWidth = InkDisplayMetrics.resolvedMeasurementWidth(
       proposal: size.width,
@@ -152,6 +146,25 @@ final class InkAttributedBlockTextView: UITextView, UITextViewDelegate {
   override var intrinsicContentSize: CGSize {
     sizeThatFits(CGSize(width: bounds.width > 0 ? bounds.width : UIView.noIntrinsicMetric, height: .greatestFiniteMagnitude))
   }
+}
+
+// MARK: - 行内图片绑定
+
+extension InkAttributedBlockTextView {
+
+  func bindInlineImageAttachments() {
+    InkImageAttachment.bindAttachments(in: self, onHeightChange: { [weak self] in
+      guard let self else { return }
+      self.invalidateIntrinsicContentSize()
+      self.setNeedsLayout()
+      self.onInlineImageHeightChange?()
+    })
+  }
+}
+
+// MARK: - 链接点击拦截
+
+extension InkAttributedBlockTextView {
 
   func textView(
     _ textView: UITextView,

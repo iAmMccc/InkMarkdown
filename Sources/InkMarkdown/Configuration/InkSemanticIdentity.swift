@@ -1,5 +1,8 @@
 import Foundation
 
+// 不透明渲染行为（闭包 / 协议实例）的语义身份与比较设施。
+// 用稳定身份声明行为等价，让 adapter 跳过无效重渲染；InkSemanticComparator 是各处比较的统一入口。
+
 /// 不透明渲染行为的稳定语义身份。
 ///
 /// Swift 闭包与协议实例无法普遍做值比较。当宿主在 SwiftUI `body` 中反复构造

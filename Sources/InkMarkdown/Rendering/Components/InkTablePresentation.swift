@@ -1,6 +1,9 @@
 import UIKit
 import Markdown
 
+// 表格呈现层的值类型集合：单元格来源与接纳（InkTableCellSource、InkTablePreparedCell）、
+// 一次布局快照（InkTableLayoutSnapshot）、集中测量与列宽失效的呈现状态（InkTablePresentation）。
+
 // MARK: - 表格单元格来源（internal）
 
 /// 单个单元格的输入来源：原文与 prepared 绑定在同一值内，无法与另一 cell 的 prepared 错位。
@@ -67,8 +70,7 @@ struct InkTableLayoutSnapshot {
     /// 无需增建或重建：宽度无变化的 relayout，或未知宽阶段的占位快照。
     case none
     /// 追加了一行数据。`widthsChanged` 告诉 view 既有行是否要同步新列宽
-    /// （新行撑宽了某列，或容器宽变了）。view 据此决定要不要 syncColumnWidths，
-    /// 不再用"行数判等"去猜视图与数据是否对齐。
+    /// （新行撑宽了某列，或容器宽变了）。view 据此决定要不要 syncColumnWidths。
     case appendedRow(widthsChanged: Bool)
     /// 新的接纳生命周期（replace / setHeaders），或未知宽恢复到正宽的首次布局：
     /// view 须按 snapshot 从头重建所有行（含"攒了多行但一个视图都没建"的情形）。
@@ -87,9 +89,9 @@ struct InkTableLayoutSnapshot {
   let headers: [InkTablePreparedCell]
   let rows: [[InkTablePreparedCell]]
   /// 表头的渲染产物，与 ``headers`` 同序。建行直接消费，不再二次渲染。
-  let renderedHeaders: [InkRenderedCell]
+  let renderedHeaders: [InkTableRenderedCell]
   /// 数据行的渲染产物，与 ``rows`` 同序。
-  let renderedRows: [[InkRenderedCell]]
+  let renderedRows: [[InkTableRenderedCell]]
   let layoutMode: InkTableLayoutMode
 
   var rowCount: Int { rows.count }
@@ -113,9 +115,9 @@ struct InkTablePresentation {
   /// 渲染只在接纳时发生一次：此后测宽、扩列判断与建行读的都是这里的值。
   /// 渲染结果不依赖列宽，也不随排序箭头变化（箭头占位是分配阶段的事），
   /// 故列宽失效时无需重渲染。
-  private var renderedHeaders: [InkRenderedCell] = []
-  private var renderedRows: [[InkRenderedCell]] = []
-  private var renderedReferenceRows: [[InkRenderedCell]] = []
+  private var renderedHeaders: [InkTableRenderedCell] = []
+  private var renderedRows: [[InkTableRenderedCell]] = []
+  private var renderedReferenceRows: [[InkTableRenderedCell]] = []
 
   private var alignments: [Table.ColumnAlignment?] = []
   private var layoutMode: InkTableLayoutMode
@@ -143,6 +145,11 @@ struct InkTablePresentation {
     self.configuration = configuration
     self.config = config ?? configuration.appearance.table
   }
+}
+
+// MARK: - 输入操作
+
+extension InkTablePresentation {
 
   /// 静态一次替换全部内容（新的接纳生命周期）。
   mutating func replace(
@@ -239,6 +246,11 @@ struct InkTablePresentation {
       return makeSnapshot(update: .none, contentWidth: contentWidth, columnWidths: cachedColumnWidths)
     }
   }
+}
+
+// MARK: - 列宽计算与快照
+
+extension InkTablePresentation {
 
   /// 未知宽只保留已接纳内容，不算列宽、不缓存假布局。
   private mutating func layoutIfWidthKnown(
@@ -317,11 +329,11 @@ struct InkTablePresentation {
 
   /// 新行是否要求把某列撑宽。
   ///
-  /// 只比新行与当前列宽，O(列数)。读的是 ``InkRenderedCell/contentWidth``——与
+  /// 只比新行与当前列宽，O(列数)。读的是 ``InkTableRenderedCell/contentWidth``——与
   /// `measureColumnContentWidths` 同一个来源，判断与分配不可能互相矛盾
   /// （两套口径会表现为该扩列时不扩、或每行都触发全表重建）。
   private func rowNeedsColumnExpand(
-    _ rendered: [InkRenderedCell],
+    _ rendered: [InkTableRenderedCell],
     contentWidth: CGFloat
   ) -> Bool {
     guard !cachedColumnWidths.isEmpty else { return true }
@@ -339,7 +351,7 @@ struct InkTablePresentation {
   }
 
   /// 渲染一行/一组表头，交给 ``InkTableCellRenderer`` 定案属性与内容宽。
-  private func render(_ cells: [InkTablePreparedCell], isHeader: Bool) -> [InkRenderedCell] {
+  private func render(_ cells: [InkTablePreparedCell], isHeader: Bool) -> [InkTableRenderedCell] {
     InkTableCellRenderer.renderRow(
       cells,
       isHeader: isHeader,
