@@ -37,7 +37,7 @@ public struct InkCodeBlock: InkRenderableBlock, InkReusableBlock {
   }
 
   @MainActor public func makeView() -> UIView {
-    InkCodeBlockViewFactory.makeView(
+    InkCodeBlockView(
       code: code,
       language: language,
       config: config,
@@ -48,7 +48,7 @@ public struct InkCodeBlock: InkRenderableBlock, InkReusableBlock {
 
   @MainActor
   public func updateExistingView(_ view: UIView) -> Bool {
-    guard let impl = view as? InkCodeBlockViewImpl else { return false }
+    guard let impl = view as? InkCodeBlockView else { return false }
     impl.apply(
       code: code,
       language: language,
@@ -69,29 +69,9 @@ public struct InkCodeBlock: InkRenderableBlock, InkReusableBlock {
   }
 }
 
-// MARK: - 内部工厂
+// MARK: - 内部视图
 
-enum InkCodeBlockViewFactory {
-  @MainActor static func makeView(
-    code: String,
-    language: String?,
-    config: InkAppearance.CodeBlock,
-    appearance: InkAppearance,
-    scalingTraitCollection: UITraitCollection? = nil
-  ) -> UIView {
-    InkCodeBlockViewImpl(
-      code: code,
-      language: language,
-      config: config,
-      appearance: appearance,
-      scalingTraitCollection: scalingTraitCollection
-    )
-  }
-}
-
-// MARK: - 内部实现
-
-final class InkCodeBlockViewImpl: UIView {
+final class InkCodeBlockView: UIView {
 
   private let code: String
   private let language: String?

@@ -20,7 +20,7 @@ struct InkBlockMeasurementWidthContractTests {
     let configuration = InkConfiguration.standard
     let proposal = CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
 
-    let code = InkCodeBlockViewImpl(
+    let code = InkCodeBlockView(
       code: "let x = 1",
       language: "swift",
       config: configuration.appearance.codeBlock,
@@ -59,7 +59,7 @@ struct InkBlockMeasurementWidthContractTests {
     let configuration = InkConfiguration.standard
     let proposal = CGSize(width: 280, height: CGFloat.greatestFiniteMagnitude)
 
-    let code = InkCodeBlockViewImpl(
+    let code = InkCodeBlockView(
       code: "print(42)",
       language: nil,
       config: configuration.appearance.codeBlock,

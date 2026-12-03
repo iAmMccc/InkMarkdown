@@ -309,7 +309,7 @@ public final class InkImageBlock: UIView, InkRenderableBlock, InkReusableBlock {
 
     switch fallback {
     case .sourceCode(let code, let language):
-      let view = InkCodeBlockViewFactory.makeView(
+      let view = InkCodeBlockView(
         code: code,
         language: language,
         config: rendering.failureCodeBlockStyle,
