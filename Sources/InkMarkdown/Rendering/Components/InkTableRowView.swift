@@ -34,7 +34,12 @@ final class InkTableRowView: UIView {
   /// 各列宽度（绝对值，含内边距）。手动布局的唯一依据
   private var columnWidths: [CGFloat] = []
 
-  /// 缓存的行高。列宽变化时作废
+  /// 缓存的行高。只在 ``updateColumnWidths(_:)`` 里作废。
+  ///
+  /// 不监听 `traitCollectionDidChange`：整表渲染锁定在构造时捕获的 `InkRenderEnvironment`
+  /// 快照上（见 ``InkTableCellTextView`` 的 `adjustsFontForContentSizeCategory = false`），
+  /// 字体与行高都已钉死。trait 变更只经 `InkConfiguration` 重建进入，那会整表重建、行视图
+  /// 连同缓存一起换新。若在这里单独按 trait 失效行高、文字却不重排，反而会算出与内容不符的高度
   private var cachedHeight: CGFloat?
 
   private let config: InkAppearance.Table
@@ -156,22 +161,18 @@ final class InkTableRowView: UIView {
     addGestureRecognizer(tap)
   }
 
-  /// 按点击横坐标反查列下标，再回调给调用方
+  /// 按点击横坐标反查列下标，再回调给调用方。
+  ///
+  /// 命中用 `layoutSubviews` 已摆好的 `cells[].frame`（末列拉宽那一口径已包含在内），
+  /// 只比横坐标、不限纵向，整格可点。tap 永远发生在布局之后，frame 是权威值，不再
+  /// 另算一遍列的 x 范围——摆 frame 与命中两处由此不会漂移
   @objc private func headerTapped(_ gesture: UITapGestureRecognizer) {
     guard let sorting, sorting.isInteractive else { return }
     let x = gesture.location(in: self).x
-    var left: CGFloat = 0
-    for (index, width) in columnWidths.enumerated() {
-      // 末列与 layoutSubviews 保持同一口径：它被拉宽到行尾（见那里的说明），
-      // 按 columnWidths 原值判定会让拉宽出来的那段点不到
-      let isLast = (index == columnWidths.count - 1)
-      let right = isLast ? max(left + width, bounds.maxX) : left + width
-      if x >= left, x < right {
-        guard sorting.sortableColumns.contains(index) else { return }
-        sorting.onHeaderTap?(index)
-        return
-      }
-      left = right
+    for (index, cell) in cells.enumerated() where x >= cell.frame.minX && x < cell.frame.maxX {
+      guard sorting.sortableColumns.contains(index) else { return }
+      sorting.onHeaderTap?(index)
+      return
     }
   }
 

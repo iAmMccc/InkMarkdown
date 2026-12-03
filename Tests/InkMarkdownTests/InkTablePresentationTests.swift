@@ -316,18 +316,18 @@ struct InkTablePresentationLayoutTests {
     )
 
     let short = presentation.appendRow([.raw("短"), .raw("短")], contentWidth: 700)
-    #expect(short?.update == .appendRow)
+    #expect(short?.update == .appendedRow(widthsChanged: false))
     #expect(presentation.rows.count == 1)
 
     let long = presentation.appendRow(
       [.raw(String(repeating: "超长追加触发扩列", count: 12)), .raw("短")],
       contentWidth: 700
     )
-    #expect(long?.update == .fullRebuild)
+    #expect(long?.update == .appendedRow(widthsChanged: true))
     #expect(presentation.rows.count == 2)
   }
 
-  @Test("追加列数多于表头的 ragged row 时，若已知列未超出列宽，update 保持为 appendRow")
+  @Test("追加列数多于表头的 ragged row 时，若已知列未超出列宽，update 为 appendedRow(widthsChanged: false)")
   func layout_raggedRowWithMoreColumnsThanHeaders_retainsAppendRowIfKnownColumnsFit() {
     var configuration = InkConfiguration.standard
     configuration.appearance.supportsDynamicType = false
@@ -347,17 +347,17 @@ struct InkTablePresentationLayoutTests {
       .raw("超出的第四列")
     ]
     let snapshot = presentation.appendRow(raggedRow, contentWidth: 700)
-    #expect(snapshot?.update == .appendRow)
+    #expect(snapshot?.update == .appendedRow(widthsChanged: false))
     #expect(presentation.rows.count == 1)
 
-    // 若已知列（如第 1 列）超出列宽，则仍应触发 fullRebuild
+    // 若已知列（如第 1 列）超出列宽，则 widthsChanged 为 true（既有行需同步新列宽）
     let expandingRaggedRow: [InkTableCellSource] = [
       .raw(String(repeating: "已知第一列超长追加触发扩列", count: 12)),
       .raw("短2"),
       .raw("超出行")
     ]
     let rebuildSnapshot = presentation.appendRow(expandingRaggedRow, contentWidth: 700)
-    #expect(rebuildSnapshot?.update == .fullRebuild)
+    #expect(rebuildSnapshot?.update == .appendedRow(widthsChanged: true))
     #expect(presentation.rows.count == 2)
   }
 

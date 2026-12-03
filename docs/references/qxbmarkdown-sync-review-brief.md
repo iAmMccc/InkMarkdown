@@ -76,7 +76,9 @@ P1-10 有一处**自我否决**值得评审注意：我最初设计成"按段落
 - 源码经 `InkMermaidBridgeEncoding` 作 JS 字符串字面量注入；导航只放行本地 file URL 的 `.other`
 - 顺带修了一个真 bug：主题名映射此前以三元表达式硬编码在离屏渲染器里。`InkMermaidTheme.rawValue` 是 `light/dark`（也是生成图缓存的 `styleIdentity`），而 mermaid 的浅色主题叫 `default`、没有 `light`。全屏页若直接传 rawValue，mermaid 收到不存在的主题名，图会和聊天流里那张不一样。提为 `bridgeThemeName` 共享映射
 
-**已知妥协**：计划原定把控制器放进 addon 模块，实际放在核心 `Sources/InkMarkdown/Rendering/Mermaid/`。原因是注入必须用内部的 `InkMermaidBridgeEncoding`，跨模块不可见，而把它改成 public 只为给 addon 用不合算。html 仍在 addon `Resources/`。
+**已知妥协**：计划原定把控制器放进 addon 模块，初版放在核心 `Sources/InkMarkdown/Rendering/Mermaid/`。原因是注入必须用内部的 `InkMermaidBridgeEncoding`，跨模块不可见，而把它改成 public 只为给 addon 用不合算。html 仍在 addon `Resources/`。
+
+> 评审后已落地（见 [qxbmarkdown-sync-review-reply.md](qxbmarkdown-sync-review-reply.md) 第 7 节）：控制器移入 addon `Sources/InkMarkdownMermaid/`；`InkMermaidBridgeEncoding` 与 `bridgeThemeName` 提成 `package`（对库外消费者仍不可见，不走 public）。
 
 #### P2-16 表格流式扩列（`ac1eac0` + `1500fef`）
 
@@ -214,5 +216,5 @@ Sources/InkMarkdown/Rendering/Components/InkTableRenderHelper.swift     渲染/�
 Sources/InkMarkdown/Rendering/Components/InkTablePresentation.swift     接纳/测量/列宽失效
 Sources/InkMarkdown/Rendering/Components/InkStreamTableView.swift       流式表格
 Sources/InkMarkdown/Rendering/Components/InkTableBlockView.swift        静态表格
-Sources/InkMarkdown/Rendering/Mermaid/InkMermaidFullscreenController.swift  新增
+Sources/InkMarkdownMermaid/InkMermaidFullscreenController.swift             新增（评审后移入 addon）
 ```

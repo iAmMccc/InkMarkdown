@@ -64,16 +64,24 @@ extension Array where Element == [InkTableCellSource] {
 /// 一次一致的列宽模式与可呈现行；不暴露可变缓存容器给调用方改写。
 struct InkTableLayoutSnapshot {
   enum Update: Equatable {
+    /// 无需增建或重建：宽度无变化的 relayout，或未知宽阶段的占位快照。
     case none
-    case appendRow
+    /// 追加了一行数据。`widthsChanged` 告诉 view 既有行是否要同步新列宽
+    /// （新行撑宽了某列，或容器宽变了）。view 据此决定要不要 syncColumnWidths，
+    /// 不再用"行数判等"去猜视图与数据是否对齐。
+    case appendedRow(widthsChanged: Bool)
+    /// 新的接纳生命周期（replace / setHeaders），或未知宽恢复到正宽的首次布局：
+    /// view 须按 snapshot 从头重建所有行（含"攒了多行但一个视图都没建"的情形）。
     case fullRebuild
   }
 
   let update: Update
   let contentWidth: CGFloat
-  /// 各列内容宽（含 padding，未经容器折算）。扩列判断的比较基准
+  /// 各列内容宽（含 padding，**容器无关**）：内容"需要多宽"的度量，是扩列判断的比较
+  /// 基准，也是列宽的 SSOT；不随容器宽变化，可跨 relayout 复用
   let columnWidths: [CGFloat]
-  /// 各行实际使用的绝对列宽，由 ``columnWidths`` 按布局模式与容器宽折算而来。
+  /// 各行实际使用的绝对列宽，是 ``columnWidths`` 按布局模式与容器宽**折算后的结果**。
+  /// 前者容器无关、后者容器相关——是测量与解析两个阶段，不是同一个宽度的重复表达。
   /// 手动摆 frame 的 ``InkTableRowView`` 只认这一组数
   let layoutWidths: [CGFloat]
   let headers: [InkTablePreparedCell]
@@ -190,11 +198,22 @@ struct InkTablePresentation {
     guard width > 0 else {
       return makeDeferredSnapshot()
     }
-    let needsExpand = cachedColumnWidths.isEmpty || rowNeedsColumnExpand(rendered, contentWidth: width)
-    if needsExpand || abs(width - lastContentWidth) > 0.5 {
+    // 首次拿到正宽（此前未知宽、可能已攒了多行但一个视图都没建）：view 须从头重建。
+    // 这是唯一需要 presentation 区分"视图尚不存在"的点，用"之前没有缓存列宽"判定，
+    // 不依赖 view 报行数
+    guard !cachedColumnWidths.isEmpty else {
       return recomputeLayout(contentWidth: width, update: .fullRebuild)
     }
-    return makeSnapshot(update: .appendRow, contentWidth: lastContentWidth, columnWidths: cachedColumnWidths)
+    // 新行撑宽某列、或容器宽变了：重算列宽，但本质仍是"追加一行 + 既有行同步新宽"
+    if rowNeedsColumnExpand(rendered, contentWidth: width) || abs(width - lastContentWidth) > 0.5 {
+      return recomputeLayout(contentWidth: width, update: .appendedRow(widthsChanged: true))
+    }
+    // 列宽不变，纯追加
+    return makeSnapshot(
+      update: .appendedRow(widthsChanged: false),
+      contentWidth: lastContentWidth,
+      columnWidths: cachedColumnWidths
+    )
   }
 
   /// 宿主内容宽变化时重算。wrap 超容差才重建；scroll 保持自然列宽，仅刷新 snapshot。

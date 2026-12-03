@@ -22,7 +22,9 @@ public enum InkMermaidTheme: String, Hashable, Sendable {
   /// 本枚举的 `rawValue` 是库对外的配色语义（也是生成图缓存的 `styleIdentity`），
   /// 与 mermaid 自己的主题名不是一套词：mermaid 的浅色主题叫 `default`，没有 `light`。
   /// 两者必须显式映射，离屏截图与全屏查看器都走这里，图才会是同一个样子。
-  var bridgeThemeName: String {
+  ///
+  /// `package`：全屏查看器 ``InkMermaidFullscreenController`` 在 addon 模块里要用它。
+  package var bridgeThemeName: String {
     switch self {
     case .light: return "default"
     case .dark: return "dark"
@@ -127,9 +129,11 @@ public extension InkMermaidRenderRequest {
   }
 }
 
-/// Bridge 的 JSON / JavaScript 参数编码。保持为模块内部可测试 API，禁止把 Mermaid 源码拼入脚本。
-enum InkMermaidBridgeEncoding {
-  static func javaScriptStringLiteral(_ value: String) throws -> String {
+/// Bridge 的 JSON / JavaScript 参数编码。禁止把 Mermaid 源码拼入脚本。
+///
+/// `package`：核心的离屏渲染器与 addon 的全屏查看器都要用它，但不对库外消费者暴露。
+package enum InkMermaidBridgeEncoding {
+  package static func javaScriptStringLiteral(_ value: String) throws -> String {
     let data = try JSONSerialization.data(withJSONObject: [value], options: [])
     guard let arrayLiteral = String(data: data, encoding: .utf8), arrayLiteral.count >= 2 else {
       throw InkMermaidRenderError.invalidJavaScriptResponse

@@ -160,22 +160,19 @@ public final class InkStreamTableView: UIView {
     guard snapshot.hasColumnLayout else { return }
 
     switch snapshot.update {
-    case .fullRebuild, .appendRow:
-      guard let row = snapshot.renderedRows.last else { break }
-      if snapshot.update == .fullRebuild {
-        // 扩列不再整表重建：已建好的行原地换一组列宽，只有新行要建，其余行的视图实例、
-        // 渲染产物与手势全部保留（见 syncColumnWidths）。
-        //
-        // 先确认视图与已接纳的行是对齐的：rowViews 含表头，它占掉的那一个正好被
-        // "新行还没建"抵消，故对齐时两数相等。对不上（典型是未知宽阶段攒了多行、
-        // 正宽到达前一个视图都没建）就老实重建
-        guard rowViews.count == snapshot.renderedRows.count else {
-          rebuildAllRows(from: snapshot)
-          break
-        }
+    case .fullRebuild:
+      // 新接纳，或未知宽恢复到正宽的首次布局（含"攒了多行、视图尚未建"）：从头重建
+      rebuildAllRows(from: snapshot)
+    case .appendedRow(let widthsChanged):
+      // 扩列不再整表重建：既有行视图、渲染产物与手势全部原地保留，只在列宽变化时
+      // 同步一组新宽（见 syncColumnWidths），再把新行建上。presentation 已明确告知
+      // 列宽是否变化，view 不必再用行数判等去猜
+      if widthsChanged {
         syncColumnWidths(snapshot.layoutWidths)
       }
-      appendRowView(rendered: row, layoutWidths: snapshot.layoutWidths)
+      if let row = snapshot.renderedRows.last {
+        appendRowView(rendered: row, layoutWidths: snapshot.layoutWidths)
+      }
     case .none:
       break
     }

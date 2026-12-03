@@ -28,8 +28,9 @@ import Markdown
   /// 且 `usesFontLeading = false`）口径不同。"按 A 量、用 B 排"的结果是列宽差几 pt——
   /// 宽了留白、窄了蹭字或多折一行。
   ///
-  /// 每次新建三件套而非复用一份静态的：测量可能发生在后台解析队列上，共享
-  /// `NSTextStorage` 要加锁，而这里的开销只在列宽失效时付一次。
+  /// 每次新建三件套而非复用一份静态的：本类型是 `@MainActor`，测宽只在列宽失效时付
+  /// 一次（冷路径），不值得为它维护一份可复用的静态 storage。测高那条是热路径，才复用
+  /// （见 `measuringStorage`）。两者都在主线程，均无需加锁。
   private static func measureContentWidth(_ attributedText: NSAttributedString) -> CGFloat {
     guard attributedText.length > 0 else { return 0 }
     let storage = NSTextStorage(attributedString: attributedText)
@@ -195,6 +196,7 @@ import Markdown
       fixedLineHeight: scaledLineHeight
     )
 
+    // 行内元素只解析一次，测宽串与显示串各自从它派生
     let inlineAttr = InkAttributedRenderer.renderInline(
       preparedSource: cell.prepared,
       configuration: configuration,
@@ -202,21 +204,23 @@ import Markdown
       textColor: textColor,
       fallbackText: cell.original
     )
-    let attrText = NSMutableAttributedString(attributedString: inlineAttr)
-    let fullRange = NSRange(location: 0, length: attrText.length)
-    attrText.addAttributes([
-      .paragraphStyle: measuringStyle,
+    let fullRange = NSRange(location: 0, length: inlineAttr.length)
+
+    // 测宽串：只加左对齐样式。baselineOffset 是纵向偏移、不影响水平步进，测宽不需要。
+    // 与显示串共享同一份 inlineAttr（字体 / 字形完全一致），仍是"按它量、用它排"；
+    // 两个串各写一次、互不覆写，不再有"测宽必须发生在覆写之前"的时序不变量
+    let measuringText = NSMutableAttributedString(attributedString: inlineAttr)
+    measuringText.addAttribute(.paragraphStyle, value: measuringStyle, range: fullRange)
+    let contentWidth = measureContentWidth(measuringText)
+
+    // 显示串：最终对齐 + baselineOffset
+    let displayText = NSMutableAttributedString(attributedString: inlineAttr)
+    displayText.addAttributes([
+      .paragraphStyle: paragraphStyle,
       .baselineOffset: baselineOffset,
     ], range: fullRange)
 
-    // 先按测宽口径量，再换成显示用的对齐：两者只差 alignment，
-    // 字体 / 字形 / baselineOffset 完全同一份，仍是"按它量、用它排"
-    let contentWidth = measureContentWidth(attrText)
-    if textAlignment != .left {
-      attrText.addAttribute(.paragraphStyle, value: paragraphStyle, range: fullRange)
-    }
-
-    return InkRenderedCell(attributedText: attrText, contentWidth: contentWidth)
+    return InkRenderedCell(attributedText: displayText, contentWidth: contentWidth)
   }
 
   /// 渲染一行。
