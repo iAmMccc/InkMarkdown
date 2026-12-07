@@ -7,6 +7,9 @@
 
 - UIKit-first Markdown 库：swift-markdown 解析，`NSAttributedString` 与可路由 `UIView` block 渲染。
 - `InkMarkdownSwiftUI` 是独立 presentation adapter，与 UIKit 共享渲染语义。v0.0.2 保持 Markup 直渲染，InkIR 留待 v2；修改此边界前核对 [ADR-008](docs/decisions/ADR-008-swiftui-adapter-architecture.md)。
+- UIKit 是渲染引擎，SwiftUI 是薄适配。流式增量、TextKit 手动布局、块级 `UIView` 复用、WKWebView 等控制力是刻意选择；两个入口都应直接可用，纯 UIKit 宿主无需经 SwiftUI。不新建原生 SwiftUI 渲染器——那会复制引擎并丢失流式与性能特性。
+- 依赖单向：core 永不 `import SwiftUI`。adapter（`UIViewRepresentable` 桥接）只做生命周期、尺寸回报、环境传播、流式 session 绑定，不含渲染逻辑；纠结逻辑下沉到 core 的确定性 API，保持桥接薄以防两入口行为分叉。
+- adapter 经 `@_spi(InkMarkdown)` 够取内部件（如 `StreamingScanner`、render session），不对库外 public。坑：被 `package`/SPI 封顶的类型，其 public 对外 API 必须留在类型体内——移入普通 extension 会按字面 public 校验，触发 “result uses a package type”；`swiftc -parse` 查不出此类访问级别错，须真实构建。
 - v0.0.2 发布目标仅 iOS / iPadOS 15+；目标不代表已经验收。Swift 工具链 6.2+，language mode 和依赖版本读取 `Package.swift`。
 - swift-markdown 默认固定远程 revision；本地 `Packages/Caches/` 与 `path:` 仅为临时离线覆盖。发布 manifest 保持远程 pin，缓存源码不提交。依赖改动查 [ADR-001](docs/decisions/ADR-001-swift-markdown-dependency-pinning.md)。
 
